@@ -1,0 +1,405 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Fee Balances | Imran Junior School</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 25px;
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            color: #263238;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        header {
+            background: #123d2b;
+            color: white;
+            padding: 22px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        header h1 {
+            margin: 0 0 8px;
+        }
+
+        .filters {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        select, button {
+            padding: 11px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            font-size: 15px;
+        }
+
+        button {
+            background: #176b45;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .summary-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px #00000010;
+        }
+
+        .summary-card h3 {
+            margin-top: 0;
+            color: #555;
+            font-size: 15px;
+        }
+
+        .summary-card p {
+            font-size: 23px;
+            font-weight: bold;
+            color: #176b45;
+            margin-bottom: 0;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 850px;
+        }
+
+        th, td {
+            padding: 13px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background: #123d2b;
+            color: white;
+        }
+
+        .balance {
+            color: #c0392b;
+            font-weight: bold;
+        }
+
+        .paid {
+            color: #176b45;
+            font-weight: bold;
+        }
+
+        #message {
+            margin: 15px 0;
+            font-weight: bold;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <header>
+        <h1>Student Fee Balances</h1>
+        <p>Imran Junior School & Quran Memorisation Centre</p>
+    </header>
+
+    <div class="filters">
+
+        <select id="academicYear">
+            <option value="2027">Academic Year 2027</option>
+        </select>
+
+        <select id="term">
+            <option value="">All Terms</option>
+            <option value="1">Term 1</option>
+            <option value="2">Term 2</option>
+            <option value="3">Term 3</option>
+        </select>
+
+        <button onclick="loadFeeAccounts()">Filter Records</button>
+        <button onclick="window.location.href='admin-dashboard.html'">
+            Back to Dashboard
+        </button>
+
+    </div>
+
+    <div class="summary">
+
+        <div class="summary-card">
+            <h3>Total Students</h3>
+            <p id="totalStudents">0</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Total Fees</h3>
+            <p id="totalFees">UGX 0</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Total Paid</h3>
+            <p id="totalPaid">UGX 0</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Total Balance</h3>
+            <p id="totalBalance">UGX 0</p>
+        </div>
+
+    </div>
+
+    <p id="message">Loading fee records...</p>
+
+    <div class="table-container">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Admission Number</th>
+                    <th>Student Name</th>
+                    <th>Class</th>
+                    <th>Section</th>
+                    <th>Term</th>
+                    <th>Total Fees</th>
+                    <th>Amount Paid</th>
+                    <th>Balance</th>
+                </tr>
+            </thead>
+
+            <tbody id="feeTableBody"></tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+<script>
+    const SUPABASE_URL = "https://iahddvxkrhbordfvnskj.supabase.co";
+
+    // Replace this with the same publishable key used
+    // in your working admin dashboard.
+    const SUPABASE_KEY = "sb_publishable_pUTpWcVstgQ38FJls_MLmA_bCbDD1fN";
+
+    const supabaseClient = window.supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_KEY
+    );
+
+    const formatMoney = amount =>
+        "UGX " + Number(amount || 0).toLocaleString("en-UG");
+
+    async function checkAdmin() {
+
+        const { data: sessionData, error: sessionError } =
+            await supabaseClient.auth.getSession();
+
+        if (sessionError || !sessionData.session) {
+            window.location.replace("admin-login.html");
+            return false;
+        }
+
+        const user = sessionData.session.user;
+
+        const { data: admin, error: adminError } =
+            await supabaseClient
+                .from("admin_users")
+                .select("user_id")
+                .eq("user_id", user.id)
+                .maybeSingle();
+
+        if (adminError || !admin) {
+            await supabaseClient.auth.signOut();
+            window.location.replace("admin-login.html");
+            return false;
+        }
+
+        return true;
+    }
+
+    async function loadFeeAccounts() {
+
+        const message = document.getElementById("message");
+        const tableBody = document.getElementById("feeTableBody");
+
+        message.textContent = "Loading fee records...";
+        tableBody.innerHTML = "";
+
+        const year = Number(
+            document.getElementById("academicYear").value
+        );
+
+        const term = document.getElementById("term").value;
+
+        let query = supabaseClient
+            .from("student_fee_accounts")
+            .select(`
+                academic_year,
+                term,
+                total_fees,
+                amount_paid,
+                balance,
+                students (
+                    admission_number,
+                    full_name,
+                    class,
+                    day_or_boarding
+                )
+            `)
+            .eq("academic_year", year)
+            .order("term", { ascending: true });
+
+        if (term) {
+            query = query.eq("term", Number(term));
+        }
+
+        const { data, error } = await query;
+
+        if (error) {
+            message.textContent =
+                "Could not load fee records: " + error.message;
+            return;
+        }
+
+        let totalFees = 0;
+        let totalPaid = 0;
+        let totalBalance = 0;
+
+        const studentIds = new Set();
+
+        if (!data || data.length === 0) {
+            message.textContent = "No fee records found.";
+            updateSummary(0, 0, 0, 0);
+            return;
+        }
+
+        data.forEach(account => {
+
+            const student = account.students;
+
+            if (!student) return;
+
+            studentIds.add(student.admission_number);
+
+            totalFees += Number(account.total_fees || 0);
+            totalPaid += Number(account.amount_paid || 0);
+            totalBalance += Number(account.balance || 0);
+
+            const row = document.createElement("tr");
+
+            const values = [
+                student.admission_number,
+                student.full_name,
+                student.class || "-",
+                student.day_or_boarding || "-",
+                "Term " + account.term,
+                formatMoney(account.total_fees),
+                formatMoney(account.amount_paid),
+                formatMoney(account.balance)
+            ];
+
+            values.forEach((value, index) => {
+
+                const cell = document.createElement("td");
+                cell.textContent = value;
+
+                if (index === 6) {
+                    cell.className = "paid";
+                }
+
+                if (index === 7) {
+                    cell.className = "balance";
+                }
+
+                row.appendChild(cell);
+
+            });
+
+            tableBody.appendChild(row);
+
+        });
+
+        updateSummary(
+            studentIds.size,
+            totalFees,
+            totalPaid,
+            totalBalance
+        );
+
+        message.textContent =
+            "Fee records loaded successfully.";
+
+    }
+
+    function updateSummary(students, fees, paid, balance) {
+
+        document.getElementById("totalStudents").textContent = students;
+
+        document.getElementById("totalFees").textContent =
+            formatMoney(fees);
+
+        document.getElementById("totalPaid").textContent =
+            formatMoney(paid);
+
+        document.getElementById("totalBalance").textContent =
+            formatMoney(balance);
+
+    }
+
+    async function startPage() {
+
+        const authorized = await checkAdmin();
+
+        if (!authorized) return;
+
+        await loadFeeAccounts();
+
+    }
+
+    startPage();
+</script>
+
+</body>
+</html>
