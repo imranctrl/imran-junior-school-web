@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -28,7 +28,7 @@ header {
 }
 
 .container {
-    max-width: 1000px;
+    max-width: 1100px;
     margin: 30px auto;
     padding: 20px;
 }
@@ -68,6 +68,11 @@ button {
 }
 
 button:hover { background: #246b4b; }
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
 
 #message {
     font-weight: bold;
@@ -110,50 +115,91 @@ th {
 
 <div class="container">
 
-<a href="admin-dashboard.html" class="back">← Back to Dashboard</a>
+<a href="admin-dashboard.html" class="back">
+    ← Back to Dashboard
+</a>
 
 <div class="card">
+
     <h2>Record Student Payment</h2>
 
     <form id="paymentForm">
 
-        <label>Select Student</label>
+        <label for="student_id">Select Student</label>
         <select id="student_id" required>
             <option value="">Loading students...</option>
         </select>
 
-        <label>Payment Amount (UGX)</label>
-        <input type="number" id="amount" min="1" step="1" required>
+        <label for="academic_year">Academic Year</label>
+        <input
+            type="number"
+            id="academic_year"
+            min="2020"
+            max="2100"
+            required
+        >
 
-        <label>Payment Method</label>
+        <label for="term">School Term</label>
+        <select id="term" required>
+            <option value="">Select Term</option>
+            <option value="1">Term 1</option>
+            <option value="2">Term 2</option>
+            <option value="3">Term 3</option>
+        </select>
+
+        <label for="amount">Payment Amount (UGX)</label>
+        <input
+            type="number"
+            id="amount"
+            min="1"
+            step="1"
+            required
+        >
+
+        <label for="payment_method">Payment Method</label>
         <select id="payment_method" required>
             <option value="">Select Payment Method</option>
             <option value="Mobile Money">Mobile Money</option>
             <option value="Bank">Bank</option>
         </select>
 
-        <label>Transaction Reference</label>
-        <input type="text" id="transaction_reference"
-               placeholder="Enter transaction reference" required>
+        <label for="transaction_reference">
+            Transaction Reference
+        </label>
 
-        <label>Payment Date</label>
+        <input
+            type="text"
+            id="transaction_reference"
+            placeholder="Enter transaction reference"
+            required
+        >
+
+        <label for="payment_date">Payment Date</label>
         <input type="date" id="payment_date" required>
 
-        <button type="submit" id="saveButton">Save Payment</button>
+        <button type="submit" id="saveButton">
+            Save Payment
+        </button>
 
     </form>
 
-    <p id="message"></p>
+    <p id="message" role="status"></p>
+
 </div>
 
 <div class="card">
+
     <h2>Payment Records</h2>
 
     <div class="table-wrapper">
+
         <table>
+
             <thead>
                 <tr>
                     <th>Student</th>
+                    <th>Academic Year</th>
+                    <th>Term</th>
                     <th>Amount (UGX)</th>
                     <th>Method</th>
                     <th>Reference</th>
@@ -164,48 +210,80 @@ th {
 
             <tbody id="paymentsTable">
                 <tr>
-                    <td colspan="6">Loading payment records...</td>
+                    <td colspan="8">
+                        Loading payment records...
+                    </td>
                 </tr>
             </tbody>
+
         </table>
+
     </div>
+
 </div>
 
 </div>
 
 <script>
-const SUPABASE_URL = "https://iahddvxkrhbordfvnskj.supabase.co";
-const SUPABASE_KEY = "sb_publishable_pUTpWcVstgQ38FJls_MLmA_bCbDD1fN";
+
+const SUPABASE_URL =
+    "https://iahddvxkrhbordfvnskj.supabase.co";
+
+const SUPABASE_KEY =
+    "YOUR_EXISTING_PUBLISHABLE_KEY";
 
 const supabaseClient = window.supabase.createClient(
     SUPABASE_URL,
     SUPABASE_KEY
 );
 
-const paymentForm = document.getElementById("paymentForm");
-const message = document.getElementById("message");
-const saveButton = document.getElementById("saveButton");
+const paymentForm =
+    document.getElementById("paymentForm");
+
+const message =
+    document.getElementById("message");
+
+const saveButton =
+    document.getElementById("saveButton");
 
 let studentNames = {};
+
+function showMessage(text, color = "red") {
+    message.style.color = color;
+    message.textContent = text;
+}
 
 async function checkAdmin() {
 
     const { data: sessionData, error: sessionError } =
         await supabaseClient.auth.getSession();
 
-    if (sessionError || !sessionData.session) {
+    if (sessionError) {
+        throw new Error(sessionError.message);
+    }
+
+    if (!sessionData.session) {
         window.location.replace("admin-login.html");
         return false;
     }
 
-    const { data: admin, error: adminError } = await supabaseClient
-        .from("admin_users")
-        .select("user_id")
-        .eq("user_id", sessionData.session.user.id)
-        .maybeSingle();
+    const { data: admin, error: adminError } =
+        await supabaseClient
+            .from("admin_users")
+            .select("user_id")
+            .eq("user_id", sessionData.session.user.id)
+            .maybeSingle();
 
-    if (adminError || !admin) {
-        message.textContent = "Administrator verification failed.";
+    if (adminError) {
+        throw new Error(
+            "Administrator verification failed: " +
+            adminError.message
+        );
+    }
+
+    if (!admin) {
+        await supabaseClient.auth.signOut();
+        window.location.replace("admin-login.html");
         return false;
     }
 
@@ -219,141 +297,266 @@ async function loadStudents() {
         .select("id, full_name, admission_number")
         .order("full_name");
 
-    const select = document.getElementById("student_id");
+    const select =
+        document.getElementById("student_id");
 
     if (error) {
-        select.innerHTML = '<option value="">Unable to load students</option>';
-        message.textContent = error.message;
-        return;
+        select.innerHTML =
+            '<option value="">Unable to load students</option>';
+
+        throw new Error(error.message);
     }
 
-    select.innerHTML = '<option value="">Select Student</option>';
+    select.innerHTML =
+        '<option value="">Select Student</option>';
+
+    studentNames = {};
 
     data.forEach(student => {
+
         studentNames[student.id] = student.full_name;
 
         const option = document.createElement("option");
+
         option.value = student.id;
+
         option.textContent =
-            student.full_name + " (" + student.admission_number + ")";
+            student.full_name +
+            " (" + student.admission_number + ")";
 
         select.appendChild(option);
+
     });
+
 }
 
 async function loadPayments() {
 
     const { data, error } = await supabaseClient
         .from("payments")
-        .select("id, student_id, amount, payment_method, transaction_reference, payment_date, payment_status")
+        .select(`
+            id,
+            student_id,
+            academic_year,
+            term,
+            amount,
+            payment_method,
+            transaction_reference,
+            payment_date,
+            payment_status
+        `)
         .order("payment_date", { ascending: false });
 
-    const table = document.getElementById("paymentsTable");
+    const table =
+        document.getElementById("paymentsTable");
 
     if (error) {
+
         table.innerHTML =
-            '<tr><td colspan="6">Unable to load payments.</td></tr>';
-        return;
+            '<tr><td colspan="8">Unable to load payments.</td></tr>';
+
+        throw new Error(error.message);
+
     }
 
     if (!data.length) {
+
         table.innerHTML =
-            '<tr><td colspan="6">No payments recorded yet.</td></tr>';
+            '<tr><td colspan="8">No payments recorded yet.</td></tr>';
+
         return;
+
     }
 
     table.innerHTML = "";
 
     data.forEach(payment => {
+
         const row = document.createElement("tr");
 
         const values = [
-            studentNames[payment.student_id] || "Unknown student",
+
+            studentNames[payment.student_id] ||
+                "Unknown student",
+
+            payment.academic_year || "-",
+
+            payment.term
+                ? "Term " + payment.term
+                : "-",
+
             Number(payment.amount).toLocaleString(),
-            payment.payment_method,
+
+            payment.payment_method || "-",
+
             payment.transaction_reference || "-",
-            payment.payment_date,
+
+            payment.payment_date || "-",
+
             payment.payment_status || "Recorded"
+
         ];
 
         values.forEach(value => {
+
             const cell = document.createElement("td");
+
             cell.textContent = value;
+
             row.appendChild(cell);
+
         });
 
         table.appendChild(row);
+
     });
+
 }
 
-paymentForm.addEventListener("submit", async function(event) {
+paymentForm.addEventListener(
+    "submit",
+    async function(event) {
 
     event.preventDefault();
 
     saveButton.disabled = true;
     saveButton.textContent = "Saving...";
 
-    const isAdmin = await checkAdmin();
+    try {
 
-    if (!isAdmin) {
-        saveButton.disabled = false;
-        saveButton.textContent = "Save Payment";
-        return;
-    }
+        const isAdmin = await checkAdmin();
 
-    const payment = {
-        student_id: document.getElementById("student_id").value,
-        amount: Number(document.getElementById("amount").value),
-        payment_method: document.getElementById("payment_method").value,
-        transaction_reference:
-            document.getElementById("transaction_reference").value.trim(),
-        payment_date: document.getElementById("payment_date").value,
-        payment_status: "completed"
-    };
+        if (!isAdmin) {
+            return;
+        }
 
-    const { error } = await supabaseClient
-        .from("payments")
-        .insert([payment]);
+        const payment = {
 
-    if (error) {
-        message.style.color = "red";
-        message.textContent = "Payment could not be saved: " + error.message;
-    } else {
-        message.style.color = "green";
-        message.textContent = "Payment recorded successfully!";
+            student_id:
+                Number(
+                    document.getElementById("student_id").value
+                ),
+
+            academic_year:
+                Number(
+                    document.getElementById("academic_year").value
+                ),
+
+            term:
+                Number(
+                    document.getElementById("term").value
+                ),
+
+            amount:
+                Number(
+                    document.getElementById("amount").value
+                ),
+
+            payment_method:
+                document.getElementById("payment_method").value,
+
+            transaction_reference:
+                document.getElementById(
+                    "transaction_reference"
+                ).value.trim(),
+
+            payment_date:
+                document.getElementById("payment_date").value,
+
+            payment_status: "completed"
+
+        };
+
+        showMessage(
+            "Saving payment details...",
+            "#174b35"
+        );
+
+        const { error } = await supabaseClient
+            .from("payments")
+            .insert([payment]);
+
+        if (error) {
+            throw new Error(error.message);
+        }
+
+        showMessage(
+            "Payment recorded successfully!",
+            "green"
+        );
 
         paymentForm.reset();
+
+        document.getElementById("academic_year").value =
+            new Date().getFullYear();
 
         document.getElementById("payment_date").value =
             new Date().toISOString().split("T")[0];
 
         await loadPayments();
+
+    } catch (error) {
+
+        console.error("Payment error:", error);
+
+        showMessage(
+            "Payment could not be saved: " + error.message,
+            "red"
+        );
+
+    } finally {
+
+        saveButton.disabled = false;
+        saveButton.textContent = "Save Payment";
+
     }
 
-    saveButton.disabled = false;
-    saveButton.textContent = "Save Payment";
 });
 
-document.getElementById("logoutButton").addEventListener("click", async () => {
+document.getElementById("logoutButton")
+.addEventListener("click", async () => {
+
     await supabaseClient.auth.signOut();
+
     window.location.replace("admin-login.html");
+
 });
 
 async function initializePage() {
 
-    const isAdmin = await checkAdmin();
+    try {
 
-    if (!isAdmin) return;
+        const isAdmin = await checkAdmin();
 
-    document.getElementById("payment_date").value =
-        new Date().toISOString().split("T")[0];
+        if (!isAdmin) return;
 
-    await loadStudents();
-    await loadPayments();
+        document.getElementById("academic_year").value =
+            new Date().getFullYear();
+
+        document.getElementById("payment_date").value =
+            new Date().toISOString().split("T")[0];
+
+        await loadStudents();
+
+        await loadPayments();
+
+    } catch (error) {
+
+        console.error(error);
+
+        showMessage(
+            "Page could not load: " + error.message,
+            "red"
+        );
+
+    }
+
 }
 
 initializePage();
+
 </script>
 
 </body>
 </html>
+```
