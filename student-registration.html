@@ -1,0 +1,110 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Registration | Imran Junior School</title>
+    <link rel="stylesheet" href="styles.css">
+
+    <style>
+        .registration-container {
+            max-width: 650px;
+            margin: 40px auto;
+            padding: 25px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 12px #ccc;
+        }
+
+        .registration-container h1 {
+            color: #173b68;
+            text-align: center;
+        }
+
+        .registration-container label {
+            display: block;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        .registration-container input,
+        .registration-container select {
+            width: 100%;
+            padding: 12px;
+            margin-top: 6px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        .registration-container button {
+            width: 100%;
+            padding: 13px;
+            margin-top: 20px;
+            background: #173b68;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        #studentNumber {
+            text-align: center;
+            font-size: 22px;
+            color: green;
+            font-weight: bold;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="registration-container">
+    <h1>Student Registration</h1>
+    <p>Imran Junior School</p>
+
+    <form id="registrationForm">
+        <label>Student's Full Name</label>
+        <input type="text" id="studentName" required>
+
+        <label>Class</label>
+        <select id="studentClass" required>
+            <option value="">Select Class</option>
+            <option>Primary 1</option>
+            <option>Primary 2</option>
+            <option>Primary 3</option>
+            <option>Primary 4</option>
+            <option>Primary 5</option>
+            <option>Primary 6</option>
+            <option>Primary 7</option>
+        </select>
+
+        <button type="submit">Register Student</button>
+    </form>
+
+    <div id="studentNumber"></div>
+</div>
+
+<script>
+document.getElementById("registrationForm")
+.addEventListener("submit", function(event) {
+    event.preventDefault();
+
+    const year = new Date().getFullYear();
+    const key = "IJS_" + year;
+
+    let number = Number(localStorage.getItem(key) || 0) + 1;
+
+    localStorage.setItem(key, number);
+
+    const admissionNumber =
+        "IJS/" + year + "/" + String(number).padStart(3, "0");
+
+    document.getElementById("studentNumber").innerText =
+        "Student Number: " + admissionNumber;
+});
+</script>
+
+</body>
+</html>
