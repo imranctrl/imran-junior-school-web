@@ -1,0 +1,261 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Applications | Imran Junior School</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f3f5f7;
+    color: #333;
+}
+
+header {
+    background: #174b35;
+    color: white;
+    padding: 20px;
+}
+
+header a {
+    color: white;
+    margin-right: 18px;
+}
+
+main { padding: 24px; }
+
+h2 { color: #174b35; }
+
+.application {
+    background: white;
+    padding: 18px;
+    margin: 15px 0;
+    border-radius: 9px;
+    box-shadow: 0 2px 7px rgba(0,0,0,.08);
+}
+
+.application p {
+    margin: 8px 0;
+    overflow-wrap: anywhere;
+}
+
+.status {
+    font-weight: bold;
+}
+
+button {
+    padding: 10px 15px;
+    margin: 8px 8px 0 0;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.approve {
+    background: #174b35;
+    color: white;
+}
+
+.reject {
+    background: #b83232;
+    color: white;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+#message {
+    margin: 15px 0;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h2 style="color:white;">Imran Junior School</h2>
+    <p>Admission Applications</p>
+    <a href="admin-dashboard.html">Back to Dashboard</a>
+    <button id="logoutButton">Logout</button>
+</header>
+
+<main>
+    <h2>Applications Management</h2>
+
+    <p id="message" role="status">Loading applications...</p>
+
+    <div id="applicationsList"></div>
+</main>
+
+<script>
+const SUPABASE_URL = "https://iahddvxkrhbordfvnskj.supabase.co";
+const SUPABASE_KEY = "sb_publishable_pUTpWcVstgQ38FJls_MLmA_bCbDD1fN";
+
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+const message = document.getElementById("message");
+const applicationsList = document.getElementById("applicationsList");
+
+async function checkAdmin() {
+    const { data: sessionData, error: sessionError } =
+        await supabaseClient.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
+        window.location.replace("admin-login.html");
+        return false;
+    }
+
+    const user = sessionData.session.user;
+
+    const { data: admin, error } = await supabaseClient
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+    if (error || !admin) {
+        await supabaseClient.auth.signOut();
+        window.location.replace("admin-login.html");
+        return false;
+    }
+
+    return true;
+}
+
+function addDetail(container, label, value) {
+    const paragraph = document.createElement("p");
+    const strong = document.createElement("strong");
+
+    strong.textContent = label + ": ";
+    paragraph.appendChild(strong);
+    paragraph.appendChild(document.createTextNode(value || "Not provided"));
+
+    container.appendChild(paragraph);
+}
+
+async function updateApplication(id, status) {
+    const confirmed = confirm(
+        "Are you sure you want to " + status + " this application?"
+    );
+
+    if (!confirmed) return;
+
+    const { error } = await supabaseClient
+        .from("admission_applications")
+        .update({ application_status: status })
+        .eq("id", id);
+
+    if (error) {
+        alert("Could not update application: " + error.message);
+        return;
+    }
+
+    alert("Application updated successfully.");
+    loadApplications();
+}
+
+async function loadApplications() {
+    applicationsList.replaceChildren();
+    message.textContent = "Loading applications...";
+
+    const { data, error } = await supabaseClient
+        .from("admission_applications")
+        .select("*")
+        .order("id", { ascending: false });
+
+    if (error) {
+        message.textContent =
+            "Could not load applications: " + error.message;
+        return;
+    }
+
+    if (!data || data.length === 0) {
+        message.textContent = "No applications have been submitted yet.";
+        return;
+    }
+
+    message.textContent = "Applications received: " + data.length;
+
+    data.forEach(application => {
+        const card = document.createElement("div");
+        card.className = "application";
+
+        const heading = document.createElement("h3");
+        heading.textContent = application.student_name || "Unnamed pupil";
+        card.appendChild(heading);
+
+        addDetail(card, "Date of birth", application.date_of_birth);
+        addDetail(card, "Class", application.class_applying_for);
+        addDetail(card, "Day or boarding", application.day_or_boarding);
+        addDetail(card, "Parent/Guardian", application.parent_guardian_name);
+        addDetail(card, "Phone", application.contact_number);
+        addDetail(card, "Email", application.parent_email);
+        addDetail(card, "Additional notes", application.notes);
+
+        const status = document.createElement("p");
+        status.className = "status";
+        status.textContent =
+            "Application status: " + application.application_status;
+        card.appendChild(status);
+
+        if (application.application_status === "pending") {
+            const approveButton = document.createElement("button");
+            approveButton.className = "approve";
+            approveButton.textContent = "Approve";
+
+            approveButton.addEventListener("click", () =>
+                updateApplication(application.id, "approved")
+            );
+
+            const rejectButton = document.createElement("button");
+            rejectButton.className = "reject";
+            rejectButton.textContent = "Reject";
+
+            rejectButton.addEventListener("click", () =>
+                updateApplication(application.id, "rejected")
+            );
+
+            card.appendChild(approveButton);
+            card.appendChild(rejectButton);
+        }
+
+        applicationsList.appendChild(card);
+    });
+}
+
+document.getElementById("logoutButton").addEventListener("click", async () => {
+    const { error } = await supabaseClient.auth.signOut();
+
+    if (error) {
+        alert("Could not log out. Please try again.");
+        return;
+    }
+
+    window.location.replace("admin-login.html");
+});
+
+async function startPage() {
+    const authorised = await checkAdmin();
+
+    if (authorised) {
+        await loadApplications();
+    }
+}
+
+startPage();
+</script>
+
+</body>
+</html>
