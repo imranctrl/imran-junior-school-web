@@ -1,0 +1,258 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Registration | Imran Junior School</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 25px;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: 30px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 12px #ddd;
+        }
+
+        h1 {
+            text-align: center;
+            color: #174d35;
+        }
+
+        label {
+            display: block;
+            margin-top: 16px;
+            font-weight: bold;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin-top: 7px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        button {
+            width: 100%;
+            padding: 13px;
+            margin-top: 25px;
+            background: #174d35;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background: #226b49;
+        }
+
+        #message {
+            margin-top: 18px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .back {
+            display: block;
+            text-align: center;
+            margin-top: 20px;
+            color: #174d35;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Student Registration</h1>
+    <p style="text-align:center;">
+        Imran Junior School & Quran Memorisation Centre
+    </p>
+
+    <form id="studentForm">
+
+        <label>Admission Number</label>
+        <input type="text" id="admission_number" readonly>
+
+        <label>Student Full Name</label>
+        <input type="text" id="full_name" required>
+
+        <label>Date of Birth</label>
+        <input type="date" id="date_of_birth" required>
+
+        <label>Class</label>
+        <select id="student_class" required>
+            <option value="">Select Class</option>
+            <option>Baby Class</option>
+            <option>Middle Class</option>
+            <option>Top Class</option>
+            <option>Primary One</option>
+            <option>Primary Two</option>
+            <option>Primary Three</option>
+            <option>Primary Four</option>
+            <option>Primary Five</option>
+            <option>Primary Six</option>
+            <option>Primary Seven</option>
+        </select>
+
+        <label>Study Programme</label>
+        <select id="day_or_boarding" required>
+            <option value="">Select Programme</option>
+            <option value="Day">Day</option>
+            <option value="Boarding">Boarding</option>
+        </select>
+
+        <label>Registration Date</label>
+        <input type="date" id="registration_date" required>
+
+        <button type="submit" id="saveButton">
+            Register Student
+        </button>
+
+    </form>
+
+    <div id="message"></div>
+
+    <a href="admin-dashboard.html" class="back">
+        Back to Dashboard
+    </a>
+
+</div>
+
+<script>
+const SUPABASE_URL = "https://iahddvxkrhbordfvnskj.supabase.co";
+const SUPABASE_KEY = "YOUR_PUBLISHABLE_KEY";
+
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+const form = document.getElementById("studentForm");
+const message = document.getElementById("message");
+const saveButton = document.getElementById("saveButton");
+
+function generateAdmissionNumber() {
+    const year = new Date().getFullYear();
+    const randomNumber = Math.floor(100000 + Math.random() * 900000);
+
+    return `IJS-${year}-${randomNumber}`;
+}
+
+document.getElementById("admission_number").value =
+    generateAdmissionNumber();
+
+document.getElementById("registration_date").value =
+    new Date().toISOString().split("T")[0];
+
+async function checkAdmin() {
+    const { data: sessionData } =
+        await supabaseClient.auth.getSession();
+
+    if (!sessionData.session) {
+        window.location.href = "admin-login.html";
+        return false;
+    }
+
+    const { data: admin, error } = await supabaseClient
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", sessionData.session.user.id)
+        .maybeSingle();
+
+    if (error || !admin) {
+        await supabaseClient.auth.signOut();
+        window.location.href = "admin-login.html";
+        return false;
+    }
+
+    return true;
+}
+
+form.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    saveButton.disabled = true;
+    saveButton.textContent = "Saving...";
+    message.textContent = "";
+
+    const isAdmin = await checkAdmin();
+
+    if (!isAdmin) return;
+
+    const student = {
+        admission_number:
+            document.getElementById("admission_number").value,
+
+        full_name:
+            document.getElementById("full_name").value.trim(),
+
+        date_of_birth:
+            document.getElementById("date_of_birth").value,
+
+        class:
+            document.getElementById("student_class").value,
+
+        day_or_boarding:
+            document.getElementById("day_or_boarding").value,
+
+        registration_date:
+            document.getElementById("registration_date").value
+    };
+
+    const { data, error } = await supabaseClient
+        .from("students")
+        .insert([student])
+        .select();
+
+    if (error) {
+        message.style.color = "red";
+        message.textContent =
+            "Student registration failed: " + error.message;
+
+        saveButton.disabled = false;
+        saveButton.textContent = "Register Student";
+        return;
+    }
+
+    message.style.color = "green";
+    message.textContent =
+        "Student registered successfully! Admission Number: " +
+        data[0].admission_number;
+
+    form.reset();
+
+    document.getElementById("admission_number").value =
+        generateAdmissionNumber();
+
+    document.getElementById("registration_date").value =
+        new Date().toISOString().split("T")[0];
+
+    saveButton.disabled = false;
+    saveButton.textContent = "Register Student";
+});
+
+checkAdmin();
+</script>
+
+</body>
+</html>
