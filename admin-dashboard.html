@@ -73,10 +73,15 @@
             margin: 15px 0;
         }
 
+        .table-container {
+            overflow-x: auto;
+        }
+
         table {
             width: 100%;
             border-collapse: collapse;
             margin-top: 20px;
+            min-width: 650px;
         }
 
         th, td {
@@ -165,18 +170,22 @@
 
     <header>
         <h1>IMRAN JUNIOR SCHOOL</h1>
-        <p>& Quran Memorisation Centre</p>
+        <p>&amp; Quran Memorisation Centre</p>
         <h2 style="color:white;">PAYMENT RECEIPTS</h2>
     </header>
 
     <div class="top-buttons no-print">
-        
-<button onclick="window.location.href='admin-fees.html'">
-    Student Fee Balances
-</button>
-        
+
         <button onclick="window.location.href='admin-dashboard.html'">
             Back to Dashboard
+        </button>
+
+        <button onclick="window.location.href='admin-payments.html'">
+            Manage Payments
+        </button>
+
+        <button onclick="window.location.href='admin-fees.html'">
+            Student Fee Balances
         </button>
 
         <button id="logoutButton">
@@ -191,30 +200,30 @@
 
         <h2>Recorded Payments</h2>
 
-        <table>
-            <thead>
-                <tr>
-                    <th>Student Name</th>
-                    <th>Admission Number</th>
-                    <th>Amount Paid</th>
-                    <th>Payment Date</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Student Name</th>
+                        <th>Admission Number</th>
+                        <th>Amount Paid</th>
+                        <th>Payment Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
 
-            <tbody id="paymentsTable"></tbody>
-        </table>
+                <tbody id="paymentsTable"></tbody>
+            </table>
+        </div>
 
     </div>
-
-    <!-- RECEIPT SECTION -->
 
     <div id="receipt" class="receipt">
 
         <h2>IMRAN JUNIOR SCHOOL</h2>
 
         <p style="text-align:center;">
-            & Quran Memorisation Centre
+            &amp; Quran Memorisation Centre
         </p>
 
         <h2>OFFICIAL PAYMENT RECEIPT</h2>
@@ -223,43 +232,43 @@
 
         <div class="receipt-details">
 
-            <p>
-                <strong>Receipt Number:</strong>
+            <p><strong>Receipt Number:</strong>
                 <span id="receiptNumber"></span>
             </p>
 
-            <p>
-                <strong>Student Name:</strong>
+            <p><strong>Student Name:</strong>
                 <span id="studentName"></span>
             </p>
 
-            <p>
-                <strong>Admission Number:</strong>
+            <p><strong>Admission Number:</strong>
                 <span id="admissionNumber"></span>
             </p>
 
-            <p>
-                <strong>Amount Paid:</strong>
+            <p><strong>Amount Paid:</strong>
                 UGX <span id="amount"></span>
             </p>
 
-            <p>
-                <strong>Payment Method:</strong>
+            <p><strong>Payment Method:</strong>
                 <span id="method"></span>
             </p>
 
-            <p>
-                <strong>Transaction Reference:</strong>
+            <p><strong>Transaction Reference:</strong>
                 <span id="reference"></span>
             </p>
 
-            <p>
-                <strong>Payment Date:</strong>
+            <p><strong>Payment Date:</strong>
                 <span id="date"></span>
             </p>
 
-            <p>
-                <strong>Payment Status:</strong>
+            <p><strong>Academic Year:</strong>
+                <span id="academicYear"></span>
+            </p>
+
+            <p><strong>Term:</strong>
+                <span id="term"></span>
+            </p>
+
+            <p><strong>Payment Status:</strong>
                 <span id="status"></span>
             </p>
 
@@ -267,7 +276,7 @@
 
         <div class="receipt-footer">
             <p>Thank you for paying school fees.</p>
-            <p>Imran Junior School & Quran Memorisation Centre</p>
+            <p>Imran Junior School &amp; Quran Memorisation Centre</p>
         </div>
 
         <div class="no-print">
@@ -285,8 +294,9 @@
 const SUPABASE_URL =
     "https://iahddvxkrhbordfvnskj.supabase.co";
 
-const SUPABASE_KEY =
-    "YOUR_PUBLISHABLE_KEY";
+// IMPORTANT: Paste the same publishable key used
+// in your working admin-dashboard.html.
+const SUPABASE_KEY = "PASTE_YOUR_EXISTING_PUBLISHABLE_KEY_HERE";
 
 const db = window.supabase.createClient(
     SUPABASE_URL,
@@ -305,13 +315,8 @@ async function checkAdmin() {
     const { data: sessionData, error: sessionError } =
         await db.auth.getSession();
 
-    if (sessionError) {
-        message.textContent = "Session error: " + sessionError.message;
-        return false;
-    }
-
-    if (!sessionData.session) {
-        message.textContent = "No active login session. Please log in.";
+    if (sessionError || !sessionData.session) {
+        window.location.replace("admin-login.html");
         return false;
     }
 
@@ -325,24 +330,19 @@ async function checkAdmin() {
 
     if (adminError) {
         message.textContent =
-            "Administrator database error: " + adminError.message;
+            "Administrator verification failed: " +
+            adminError.message;
         return false;
     }
 
     if (!admin) {
-        message.textContent =
-            "This account is not registered as an administrator.";
+        await db.auth.signOut();
+        window.location.replace("admin-login.html");
         return false;
     }
 
-    message.textContent = "Administrator verified successfully.";
-
     return true;
 }
-
-
-
-    
 
 
 // LOAD PAYMENTS
@@ -362,6 +362,8 @@ async function loadPayments() {
             transaction_reference,
             payment_date,
             payment_status,
+            academic_year,
+            term,
             students (
                 full_name,
                 admission_number
@@ -380,7 +382,8 @@ async function loadPayments() {
     table.innerHTML = "";
 
     if (!data || data.length === 0) {
-        message.textContent = "No payments have been recorded yet.";
+        message.textContent =
+            "No payments have been recorded yet.";
         return;
     }
 
@@ -390,23 +393,18 @@ async function loadPayments() {
 
         const row = document.createElement("tr");
 
-        const nameCell = document.createElement("td");
-        nameCell.textContent = student?.full_name || "Unknown";
-        row.appendChild(nameCell);
+        const values = [
+            student?.full_name || "Unknown",
+            student?.admission_number || "Unknown",
+            "UGX " + Number(payment.amount || 0).toLocaleString(),
+            payment.payment_date || "Not provided"
+        ];
 
-        const admissionCell = document.createElement("td");
-        admissionCell.textContent =
-            student?.admission_number || "Unknown";
-        row.appendChild(admissionCell);
-
-        const amountCell = document.createElement("td");
-        amountCell.textContent =
-            "UGX " + Number(payment.amount || 0).toLocaleString();
-        row.appendChild(amountCell);
-
-        const dateCell = document.createElement("td");
-        dateCell.textContent = payment.payment_date || "Not provided";
-        row.appendChild(dateCell);
+        values.forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
+        });
 
         const actionCell = document.createElement("td");
 
@@ -460,6 +458,12 @@ function showReceipt(payment) {
 
     document.getElementById("date").textContent =
         payment.payment_date || "Not provided";
+
+    document.getElementById("academicYear").textContent =
+        payment.academic_year || "Not provided";
+
+    document.getElementById("term").textContent =
+        payment.term || "Not provided";
 
     document.getElementById("status").textContent =
         payment.payment_status || "Not specified";
