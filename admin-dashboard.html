@@ -54,6 +54,7 @@
             color: white;
             cursor: pointer;
             margin: 5px;
+            font-size: 14px;
         }
 
         button:hover {
@@ -160,6 +161,10 @@
             th, td {
                 padding: 7px;
             }
+
+            .top-buttons {
+                justify-content: center;
+            }
         }
     </style>
 </head>
@@ -187,10 +192,10 @@
         <button onclick="window.location.href='admin-fees.html'">
             Student Fee Balances
         </button>
-        
-        <a href="admin-payment-history.html" class="dashboard-btn">
-    Student Payment History
-</a>
+
+        <button onclick="window.location.href='admin-payment-history.html'">
+            Student Payment History
+        </button>
 
         <button id="logoutButton">
             Logout
@@ -305,7 +310,6 @@ const db = window.supabase.createClient(
     SUPABASE_URL,
     SUPABASE_KEY
 );
-
 
 
 // CHECK ADMINISTRATOR
