@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -97,16 +97,23 @@
 
     <form id="studentForm">
 
-        <label>Admission Number</label>
+        <label for="admission_number">Admission Number</label>
         <input type="text" id="admission_number" readonly>
 
-        <label>Student Full Name</label>
+        <label for="full_name">Student Full Name</label>
         <input type="text" id="full_name" required>
 
-        <label>Date of Birth</label>
+        <label for="date_of_birth">Date of Birth</label>
         <input type="date" id="date_of_birth" required>
 
-        <label>Class</label>
+        <label for="gender">Gender</label>
+        <select id="gender" required>
+            <option value="">Select Gender</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+        </select>
+
+        <label for="student_class">Class</label>
         <select id="student_class" required>
             <option value="">Select Class</option>
             <option>Baby Class</option>
@@ -121,14 +128,14 @@
             <option>Primary Seven</option>
         </select>
 
-        <label>Study Programme</label>
+        <label for="day_or_boarding">Study Programme</label>
         <select id="day_or_boarding" required>
             <option value="">Select Programme</option>
             <option value="Day">Day</option>
             <option value="Boarding">Boarding</option>
         </select>
 
-        <label>Registration Date</label>
+        <label for="registration_date">Registration Date</label>
         <input type="date" id="registration_date" required>
 
         <button type="submit" id="saveButton">
@@ -147,7 +154,7 @@
 
 <script>
 const SUPABASE_URL = "https://iahddvxkrhbordfvnskj.supabase.co";
-const SUPABASE_KEY = "sb_publishable_pUTpWcVstgQ38FJls_MLmA_bCbDD1fN";
+const SUPABASE_KEY = "YOUR_EXISTING_PUBLISHABLE_KEY";
 
 const form = document.getElementById("studentForm");
 const message = document.getElementById("message");
@@ -253,6 +260,9 @@ form.addEventListener("submit", async function(event) {
             date_of_birth:
                 document.getElementById("date_of_birth").value,
 
+            gender:
+                document.getElementById("gender").value,
+
             class:
                 document.getElementById("student_class").value,
 
@@ -312,3 +322,4 @@ if (supabaseClient) {
 
 </body>
 </html>
+```
