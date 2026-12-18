@@ -73,6 +73,7 @@
             margin-top: 18px;
             text-align: center;
             font-weight: bold;
+            overflow-wrap: anywhere;
         }
 
         .back {
@@ -136,7 +137,7 @@
 
     </form>
 
-    <div id="message"></div>
+    <div id="message" role="status"></div>
 
     <a href="admin-dashboard.html" class="back">
         Back to Dashboard
@@ -148,14 +149,14 @@
 const SUPABASE_URL = "https://iahddvxkrhbordfvnskj.supabase.co";
 const SUPABASE_KEY = "sb_publishable_pUTpWcVstgQ38FJls_MLmA_bCbDD1fN";
 
-const supabaseClient = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-);
-
 const form = document.getElementById("studentForm");
 const message = document.getElementById("message");
 const saveButton = document.getElementById("saveButton");
+
+function showMessage(text, color = "red") {
+    message.style.color = color;
+    message.textContent = text;
+}
 
 function generateAdmissionNumber() {
     const year = new Date().getFullYear();
@@ -174,20 +175,27 @@ function setDefaultValues() {
 
 setDefaultValues();
 
+let supabaseClient;
+
+if (!window.supabase) {
+    showMessage("Supabase could not load. Please refresh the page.");
+} else {
+    supabaseClient = window.supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_KEY
+    );
+}
+
 async function checkAdmin() {
 
     const { data: sessionData, error: sessionError } =
         await supabaseClient.auth.getSession();
 
     if (sessionError) {
-        console.error(sessionError);
-        message.textContent =
-            "Unable to check your login. Please try again.";
-        return false;
+        throw new Error("Login check failed: " + sessionError.message);
     }
 
     if (!sessionData.session) {
-        message.textContent = "Please log in again.";
         window.location.replace("admin-login.html");
         return false;
     }
@@ -199,16 +207,15 @@ async function checkAdmin() {
         .maybeSingle();
 
     if (adminError) {
-        console.error(adminError);
-        message.textContent =
-            "Administrator verification failed: " + adminError.message;
-        return false;
+        throw new Error(
+            "Administrator verification failed: " + adminError.message
+        );
     }
 
     if (!admin) {
-        message.textContent =
-            "Your account is not registered as an administrator.";
-        return false;
+        throw new Error(
+            "Your account is not registered as an administrator."
+        );
     }
 
     return true;
@@ -218,9 +225,15 @@ form.addEventListener("submit", async function(event) {
 
     event.preventDefault();
 
+    if (!supabaseClient) {
+        showMessage("Supabase is not available. Refresh the page.");
+        return;
+    }
+
     saveButton.disabled = true;
     saveButton.textContent = "Saving...";
-    message.textContent = "";
+
+    showMessage("Checking administrator account...", "#174d35");
 
     try {
 
@@ -250,20 +263,22 @@ form.addEventListener("submit", async function(event) {
                 document.getElementById("registration_date").value
         };
 
+        showMessage("Saving student details...", "#174d35");
+
         const { data, error } = await supabaseClient
             .from("students")
             .insert([student])
             .select();
 
         if (error) {
-            throw error;
+            throw new Error(error.message);
         }
 
-        message.style.color = "green";
-
-        message.textContent =
+        showMessage(
             "Student registered successfully! Admission Number: " +
-            data[0].admission_number;
+            data[0].admission_number,
+            "green"
+        );
 
         form.reset();
         setDefaultValues();
@@ -272,10 +287,10 @@ form.addEventListener("submit", async function(event) {
 
         console.error("Student registration error:", error);
 
-        message.style.color = "red";
-
-        message.textContent =
-            "Student registration failed: " + error.message;
+        showMessage(
+            "Student registration failed: " + error.message,
+            "red"
+        );
 
     } finally {
 
@@ -286,7 +301,12 @@ form.addEventListener("submit", async function(event) {
 
 });
 
-checkAdmin();
+if (supabaseClient) {
+    checkAdmin().catch(error => {
+        console.error(error);
+        showMessage(error.message);
+    });
+}
 
 </script>
 
