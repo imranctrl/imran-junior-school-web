@@ -181,6 +181,22 @@ async function checkAdmin() {
         return false;
     }
 
+async function checkAdmin() {
+    const { data: sessionData, error: sessionError } =
+        await supabaseClient.auth.getSession();
+
+    if (sessionError) {
+        console.error(sessionError);
+        message.textContent = "Unable to check your login. Please try again.";
+        return false;
+    }
+
+    if (!sessionData.session) {
+        message.textContent = "Please log in again.";
+        window.location.replace("admin-login.html");
+        return false;
+    }
+
     const { data: admin, error: adminError } = await supabaseClient
         .from("admin_users")
         .select("user_id")
@@ -200,21 +216,6 @@ async function checkAdmin() {
 
     return true;
 }
- const { data: admin, error } = await supabaseClient
-        .from("admin_users")
-        .select("user_id")
-        .eq("user_id", sessionData.session.user.id)
-        .maybeSingle();
-
-    if (error || !admin) {
-        await supabaseClient.auth.signOut();
-        window.location.href = "admin-login.html";
-        return false;
-    }
-
-    return true;
-}
-
 form.addEventListener("submit", async function(event) {
     event.preventDefault();
 
