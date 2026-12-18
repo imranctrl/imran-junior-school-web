@@ -165,15 +165,42 @@ document.getElementById("registration_date").value =
     new Date().toISOString().split("T")[0];
 
 async function checkAdmin() {
-    const { data: sessionData } =
+
+    const { data: sessionData, error: sessionError } =
         await supabaseClient.auth.getSession();
 
-    if (!sessionData.session) {
-        window.location.href = "admin-login.html";
+    if (sessionError) {
+        console.error(sessionError);
+        message.textContent = "Unable to check your login. Please try again.";
         return false;
     }
 
-    const { data: admin, error } = await supabaseClient
+    if (!sessionData.session) {
+        message.textContent = "Please log in again.";
+        window.location.replace("admin-login.html");
+        return false;
+    }
+
+    const { data: admin, error: adminError } = await supabaseClient
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", sessionData.session.user.id)
+        .maybeSingle();
+
+    if (adminError) {
+        console.error(adminError);
+        message.textContent = "Administrator verification failed: " + adminError.message;
+        return false;
+    }
+
+    if (!admin) {
+        message.textContent = "Your account is not registered as an administrator.";
+        return false;
+    }
+
+    return true;
+}
+ const { data: admin, error } = await supabaseClient
         .from("admin_users")
         .select("user_id")
         .eq("user_id", sessionData.session.user.id)
