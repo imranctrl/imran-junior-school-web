@@ -1,0 +1,305 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Receipts | Imran Junior School</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 950px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+        }
+
+        h1, h2 {
+            text-align: center;
+            color: #17365d;
+        }
+
+        input, button {
+            padding: 12px;
+            margin: 8px 0;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: #17365d;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        button:hover {
+            background: #24558c;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background: #17365d;
+            color: white;
+        }
+
+        #message {
+            margin: 12px 0;
+            color: #17365d;
+        }
+
+        .receipt {
+            display: none;
+            border: 2px solid #17365d;
+            padding: 25px;
+            margin-top: 25px;
+        }
+
+        .receipt p {
+            font-size: 16px;
+            margin: 12px 0;
+        }
+
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+
+            #receipt, #receipt * {
+                visibility: visible;
+            }
+
+            #receipt {
+                display: block;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 90%;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+    <div class="no-print">
+        <h1>Imran Junior School</h1>
+        <h2>Payment Receipts</h2>
+
+        <button onclick="window.location.href='admin-dashboard.html'">
+            Back to Dashboard
+        </button>
+
+        <p id="message">Loading payments...</p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Student</th>
+                    <th>Admission Number</th>
+                    <th>Amount</th>
+                    <th>Date</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="paymentsTable"></tbody>
+        </table>
+    </div>
+
+    <div id="receipt" class="receipt">
+        <h1>IMRAN JUNIOR SCHOOL</h1>
+        <h2>& Quran Memorisation Centre</h2>
+        <h2>OFFICIAL PAYMENT RECEIPT</h2>
+
+        <p><strong>Receipt Number:</strong> <span id="receiptNumber"></span></p>
+        <p><strong>Student Name:</strong> <span id="studentName"></span></p>
+        <p><strong>Admission Number:</strong> <span id="admissionNumber"></span></p>
+        <p><strong>Amount Paid:</strong> UGX <span id="amount"></span></p>
+        <p><strong>Payment Method:</strong> <span id="method"></span></p>
+        <p><strong>Transaction Reference:</strong> <span id="reference"></span></p>
+        <p><strong>Payment Date:</strong> <span id="date"></span></p>
+        <p><strong>Payment Status:</strong> <span id="status"></span></p>
+
+        <hr>
+        <p style="text-align:center;">Thank you for paying school fees!</p>
+
+        <div class="no-print">
+            <button onclick="window.print()">Print Receipt</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://iahddvxkrhbordfvnskj.supabase.co";
+const SUPABASE_KEY = "YOUR_PUBLISHABLE_KEY";
+
+const db = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+async function checkAdmin() {
+    const { data: sessionData } = await db.auth.getSession();
+
+    if (!sessionData.session) {
+        window.location.href = "admin-login.html";
+        return false;
+    }
+
+    const { data: admin, error } = await db
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", sessionData.session.user.id)
+        .maybeSingle();
+
+    if (error || !admin) {
+        alert("Administrator access required.");
+        window.location.href = "admin-login.html";
+        return false;
+    }
+
+    return true;
+}
+
+async function loadPayments() {
+    const { data, error } = await db
+        .from("payments")
+        .select(`
+            id,
+            amount,
+            payment_method,
+            transaction_reference,
+            payment_date,
+            payment_status,
+            students (
+                full_name,
+                admission_number
+            )
+        `)
+        .order("id", { ascending: false });
+
+    if (error) {
+        document.getElementById("message").textContent =
+            "Could not load payments: " + error.message;
+        return;
+    }
+
+    const table = document.getElementById("paymentsTable");
+    table.innerHTML = "";
+
+    if (!data || data.length === 0) {
+        document.getElementById("message").textContent =
+            "No payments have been recorded yet.";
+        return;
+    }
+
+    document.getElementById("message").textContent =
+        "Payments loaded successfully.";
+
+    data.forEach(payment => {
+        const student = payment.students;
+
+        const row = document.createElement("tr");
+
+        const values = [
+            student?.full_name || "Unknown",
+            student?.admission_number || "Unknown",
+            "UGX " + Number(payment.amount).toLocaleString(),
+            payment.payment_date || ""
+        ];
+
+        values.forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
+        });
+
+        const actionCell = document.createElement("td");
+        const button = document.createElement("button");
+        button.textContent = "View Receipt";
+        button.onclick = () => showReceipt(payment);
+        actionCell.appendChild(button);
+        row.appendChild(actionCell);
+
+        table.appendChild(row);
+    });
+}
+
+function showReceipt(payment) {
+    const student = payment.students;
+
+    if (!student) {
+        alert("Student information could not be found.");
+        return;
+    }
+
+    document.getElementById("receiptNumber").textContent =
+        "IJS-R-" + payment.id;
+
+    document.getElementById("studentName").textContent =
+        student.full_name;
+
+    document.getElementById("admissionNumber").textContent =
+        student.admission_number;
+
+    document.getElementById("amount").textContent =
+        Number(payment.amount).toLocaleString();
+
+    document.getElementById("method").textContent =
+        payment.payment_method || "Not specified";
+
+    document.getElementById("reference").textContent =
+        payment.transaction_reference || "Not provided";
+
+    document.getElementById("date").textContent =
+        payment.payment_date || "Not provided";
+
+    document.getElementById("status").textContent =
+        payment.payment_status || "Not specified";
+
+    document.getElementById("receipt").style.display = "block";
+    document.getElementById("receipt").scrollIntoView({
+        behavior: "smooth"
+    });
+}
+
+async function startPage() {
+    const allowed = await checkAdmin();
+
+    if (allowed) {
+        await loadPayments();
+    }
+}
+
+startPage();
+</script>
+
+</body>
+</html>
