@@ -294,31 +294,51 @@ const db = window.supabase.createClient(
 
 async function checkAdmin() {
 
+    const message = document.getElementById("message");
+
+    message.textContent = "Checking administrator login...";
+
     const { data: sessionData, error: sessionError } =
         await db.auth.getSession();
 
-    if (sessionError || !sessionData.session) {
-        window.location.replace("admin-login.html");
+    if (sessionError) {
+        message.textContent = "Session error: " + sessionError.message;
+        return false;
+    }
+
+    if (!sessionData.session) {
+        message.textContent = "No active login session. Please log in.";
         return false;
     }
 
     const user = sessionData.session.user;
 
-    const { data: admin, error: adminError } =
-        await db
-            .from("admin_users")
-            .select("user_id")
-            .eq("user_id", user.id)
-            .maybeSingle();
+    const { data: admin, error: adminError } = await db
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .maybeSingle();
 
-    if (adminError || !admin) {
-        alert("Administrator access required.");
-        window.location.replace("admin-login.html");
+    if (adminError) {
+        message.textContent =
+            "Administrator database error: " + adminError.message;
         return false;
     }
 
+    if (!admin) {
+        message.textContent =
+            "This account is not registered as an administrator.";
+        return false;
+    }
+
+    message.textContent = "Administrator verified successfully.";
+
     return true;
 }
+
+
+
+    
 
 
 // LOAD PAYMENTS
