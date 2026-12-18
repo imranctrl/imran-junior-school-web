@@ -1,0 +1,410 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Student Payment History | Imran Junior School</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            color: #263238;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        header {
+            background: #123d2b;
+            color: white;
+            padding: 22px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        header h1 {
+            margin-top: 0;
+        }
+
+        .panel {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        select, button {
+            padding: 12px;
+            margin: 8px 0;
+            width: 100%;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            font-size: 15px;
+        }
+
+        button {
+            background: #176b45;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #123d2b;
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .summary-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        .summary-card h3 {
+            color: #555;
+            font-size: 15px;
+            margin-top: 0;
+        }
+
+        .summary-card p {
+            font-size: 22px;
+            font-weight: bold;
+            color: #176b45;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 850px;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+            text-align: left;
+        }
+
+        th {
+            background: #123d2b;
+            color: white;
+        }
+
+        #message {
+            font-weight: bold;
+            margin: 15px 0;
+        }
+
+        @media print {
+            body {
+                background: white;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <header>
+        <h1>Student Payment History</h1>
+        <p>Imran Junior School & Quran Memorisation Centre</p>
+    </header>
+
+    <div class="panel no-print">
+
+        <h2>Select Student</h2>
+
+        <select id="studentSelect">
+            <option value="">Loading students...</option>
+        </select>
+
+        <button onclick="loadPaymentHistory()">
+            View Payment History
+        </button>
+
+        <button onclick="window.print()">
+            Print Payment History
+        </button>
+
+        <button onclick="window.location.href='admin-dashboard.html'">
+            Back to Dashboard
+        </button>
+
+        <p id="message">Loading students...</p>
+
+    </div>
+
+    <div class="summary">
+
+        <div class="summary-card">
+            <h3>Student Name</h3>
+            <p id="studentName">-</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Total Payments</h3>
+            <p id="paymentCount">0</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Total Amount Paid</h3>
+            <p id="totalPaid">UGX 0</p>
+        </div>
+
+    </div>
+
+    <div class="table-container">
+
+        <h2>Payment Records</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Payment ID</th>
+                    <th>Amount</th>
+                    <th>Payment Method</th>
+                    <th>Transaction Reference</th>
+                    <th>Payment Date</th>
+                    <th>Academic Year</th>
+                    <th>Term</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody id="historyTable">
+                <tr>
+                    <td colspan="8">Select a student to view payment history.</td>
+                </tr>
+            </tbody>
+        </table>
+
+    </div>
+
+</div>
+
+<script>
+const SUPABASE_URL =
+    "https://iahddvxkrhbordfvnskj.supabase.co";
+
+const SUPABASE_KEY =
+    "sb_publishable_pUTpWcVstgQ38FJls_MLmA_bCbDD1fN";
+
+const db = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+const formatMoney = amount =>
+    "UGX " + Number(amount || 0).toLocaleString("en-UG");
+
+async function checkAdmin() {
+
+    const { data: sessionData, error: sessionError } =
+        await db.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
+        window.location.replace("admin-login.html");
+        return false;
+    }
+
+    const { data: admin, error: adminError } = await db
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", sessionData.session.user.id)
+        .maybeSingle();
+
+    if (adminError || !admin) {
+        window.location.replace("admin-login.html");
+        return false;
+    }
+
+    return true;
+}
+
+async function loadStudents() {
+
+    const select = document.getElementById("studentSelect");
+
+    const { data, error } = await db
+        .from("students")
+        .select("id, full_name, admission_number")
+        .order("full_name", { ascending: true });
+
+    if (error) {
+        document.getElementById("message").textContent =
+            "Could not load students: " + error.message;
+        return;
+    }
+
+    select.innerHTML =
+        '<option value="">Select a student</option>';
+
+    data.forEach(student => {
+
+        const option = document.createElement("option");
+
+        option.value = student.id;
+
+        option.textContent =
+            student.full_name + " (" +
+            student.admission_number + ")";
+
+        select.appendChild(option);
+
+    });
+
+    document.getElementById("message").textContent =
+        "Students loaded successfully.";
+
+}
+
+async function loadPaymentHistory() {
+
+    const studentId =
+        document.getElementById("studentSelect").value;
+
+    const message = document.getElementById("message");
+    const table = document.getElementById("historyTable");
+
+    if (!studentId) {
+        message.textContent = "Please select a student.";
+        return;
+    }
+
+    message.textContent = "Loading payment history...";
+    table.innerHTML = "";
+
+    const selectedStudent =
+        document.getElementById("studentSelect")
+        .selectedOptions[0].textContent;
+
+    const { data, error } = await db
+        .from("payments")
+        .select(`
+            id,
+            amount,
+            payment_method,
+            transaction_reference,
+            payment_date,
+            payment_status,
+            academic_year,
+            term
+        `)
+        .eq("student_id", Number(studentId))
+        .order("payment_date", { ascending: false });
+
+    if (error) {
+        message.textContent =
+            "Could not load payment history: " + error.message;
+        return;
+    }
+
+    let totalPaid = 0;
+
+    const payments = data || [];
+
+    payments.forEach(payment => {
+
+        if (payment.payment_status === "completed") {
+            totalPaid += Number(payment.amount || 0);
+        }
+
+        const row = document.createElement("tr");
+
+        const values = [
+            "IJS-P-" + payment.id,
+            formatMoney(payment.amount),
+            payment.payment_method || "-",
+            payment.transaction_reference || "-",
+            payment.payment_date || "-",
+            payment.academic_year || "-",
+            payment.term ? "Term " + payment.term : "-",
+            payment.payment_status || "-"
+        ];
+
+        values.forEach(value => {
+
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
+
+        });
+
+        table.appendChild(row);
+
+    });
+
+    if (payments.length === 0) {
+        table.innerHTML =
+            '<tr><td colspan="8">No payment records found for this student.</td></tr>';
+    }
+
+    document.getElementById("studentName").textContent =
+        selectedStudent;
+
+    document.getElementById("paymentCount").textContent =
+        payments.length;
+
+    document.getElementById("totalPaid").textContent =
+        formatMoney(totalPaid);
+
+    message.textContent =
+        "Payment history loaded successfully.";
+
+}
+
+async function startPage() {
+
+    try {
+
+        const allowed = await checkAdmin();
+
+        if (!allowed) return;
+
+        await loadStudents();
+
+    } catch (error) {
+
+        document.getElementById("message").textContent =
+            "Page error: " + error.message;
+
+    }
+
+}
+
+startPage();
+</script>
+
+</body>
+</html>
