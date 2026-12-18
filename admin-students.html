@@ -64,6 +64,11 @@
             background: #226b49;
         }
 
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
         #message {
             margin-top: 18px;
             text-align: center;
@@ -84,6 +89,7 @@
 <div class="container">
 
     <h1>Student Registration</h1>
+
     <p style="text-align:center;">
         Imran Junior School & Quran Memorisation Centre
     </p>
@@ -140,7 +146,7 @@
 
 <script>
 const SUPABASE_URL = "https://iahddvxkrhbordfvnskj.supabase.co";
-const SUPABASE_KEY = "YOUR_PUBLISHABLE_KEY";
+const SUPABASE_KEY = "sb_publishable_pUTpWcVstgQ38FJls_MLmA_bCbDD1fN";
 
 const supabaseClient = window.supabase.createClient(
     SUPABASE_URL,
@@ -158,11 +164,15 @@ function generateAdmissionNumber() {
     return `IJS-${year}-${randomNumber}`;
 }
 
-document.getElementById("admission_number").value =
-    generateAdmissionNumber();
+function setDefaultValues() {
+    document.getElementById("admission_number").value =
+        generateAdmissionNumber();
 
-document.getElementById("registration_date").value =
-    new Date().toISOString().split("T")[0];
+    document.getElementById("registration_date").value =
+        new Date().toISOString().split("T")[0];
+}
+
+setDefaultValues();
 
 async function checkAdmin() {
 
@@ -171,23 +181,8 @@ async function checkAdmin() {
 
     if (sessionError) {
         console.error(sessionError);
-        message.textContent = "Unable to check your login. Please try again.";
-        return false;
-    }
-
-    if (!sessionData.session) {
-        message.textContent = "Please log in again.";
-        window.location.replace("admin-login.html");
-        return false;
-    }
-
-async function checkAdmin() {
-    const { data: sessionData, error: sessionError } =
-        await supabaseClient.auth.getSession();
-
-    if (sessionError) {
-        console.error(sessionError);
-        message.textContent = "Unable to check your login. Please try again.";
+        message.textContent =
+            "Unable to check your login. Please try again.";
         return false;
     }
 
@@ -205,81 +200,94 @@ async function checkAdmin() {
 
     if (adminError) {
         console.error(adminError);
-        message.textContent = "Administrator verification failed: " + adminError.message;
+        message.textContent =
+            "Administrator verification failed: " + adminError.message;
         return false;
     }
 
     if (!admin) {
-        message.textContent = "Your account is not registered as an administrator.";
+        message.textContent =
+            "Your account is not registered as an administrator.";
         return false;
     }
 
     return true;
 }
+
 form.addEventListener("submit", async function(event) {
+
     event.preventDefault();
 
     saveButton.disabled = true;
     saveButton.textContent = "Saving...";
     message.textContent = "";
 
-    const isAdmin = await checkAdmin();
+    try {
 
-    if (!isAdmin) return;
+        const isAdmin = await checkAdmin();
 
-    const student = {
-        admission_number:
-            document.getElementById("admission_number").value,
+        if (!isAdmin) {
+            return;
+        }
 
-        full_name:
-            document.getElementById("full_name").value.trim(),
+        const student = {
+            admission_number:
+                document.getElementById("admission_number").value,
 
-        date_of_birth:
-            document.getElementById("date_of_birth").value,
+            full_name:
+                document.getElementById("full_name").value.trim(),
 
-        class:
-            document.getElementById("student_class").value,
+            date_of_birth:
+                document.getElementById("date_of_birth").value,
 
-        day_or_boarding:
-            document.getElementById("day_or_boarding").value,
+            class:
+                document.getElementById("student_class").value,
 
-        registration_date:
-            document.getElementById("registration_date").value
-    };
+            day_or_boarding:
+                document.getElementById("day_or_boarding").value,
 
-    const { data, error } = await supabaseClient
-        .from("students")
-        .insert([student])
-        .select();
+            registration_date:
+                document.getElementById("registration_date").value
+        };
 
-    if (error) {
+        const { data, error } = await supabaseClient
+            .from("students")
+            .insert([student])
+            .select();
+
+        if (error) {
+            throw error;
+        }
+
+        message.style.color = "green";
+
+        message.textContent =
+            "Student registered successfully! Admission Number: " +
+            data[0].admission_number;
+
+        form.reset();
+        setDefaultValues();
+
+    } catch (error) {
+
+        console.error("Student registration error:", error);
+
         message.style.color = "red";
+
         message.textContent =
             "Student registration failed: " + error.message;
 
+    } finally {
+
         saveButton.disabled = false;
         saveButton.textContent = "Register Student";
-        return;
+
     }
 
-    message.style.color = "green";
-    message.textContent =
-        "Student registered successfully! Admission Number: " +
-        data[0].admission_number;
-
-    form.reset();
-
-    document.getElementById("admission_number").value =
-        generateAdmissionNumber();
-
-    document.getElementById("registration_date").value =
-        new Date().toISOString().split("T")[0];
-
-    saveButton.disabled = false;
-    saveButton.textContent = "Register Student";
 });
 
 checkAdmin();
+
 </script>
 
 </body>
