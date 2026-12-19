@@ -1,0 +1,448 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Fee Statement | Imran Junior School</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 20px auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 12px #ddd;
+        }
+
+        h1, h2 {
+            color: #174d35;
+            text-align: center;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            margin-top: 18px;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px;
+            margin-top: 7px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        button {
+            padding: 12px 20px;
+            margin: 15px 5px 0 0;
+            border: none;
+            border-radius: 5px;
+            background: #174d35;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:hover { background: #226b49; }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin: 25px 0;
+        }
+
+        .summary-card {
+            background: #eef5f0;
+            padding: 18px;
+            border-radius: 7px;
+            text-align: center;
+        }
+
+        .summary-card h3 {
+            margin: 0 0 10px;
+            color: #174d35;
+        }
+
+        .summary-card p {
+            font-size: 20px;
+            font-weight: bold;
+            margin: 0;
+        }
+
+        .student-details {
+            line-height: 1.9;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 7px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 11px;
+            text-align: left;
+        }
+
+        th {
+            background: #174d35;
+            color: white;
+        }
+
+        .table-wrap { overflow-x: auto; }
+
+        #message {
+            margin-top: 15px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .back {
+            display: block;
+            text-align: center;
+            margin-top: 25px;
+            color: #174d35;
+        }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .container { box-shadow: none; margin: 0; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>IMRAN JUNIOR SCHOOL</h1>
+    <h2>Student Fee Statement</h2>
+
+    <div class="no-print">
+        <label for="studentSelect">Select Student</label>
+        <select id="studentSelect">
+            <option value="">Loading students...</option>
+        </select>
+
+        <button id="loadButton" type="button">View Statement</button>
+        <button id="printButton" type="button">Print Statement</button>
+    </div>
+
+    <div id="message"></div>
+
+    <div id="statement" hidden>
+
+        <h2>Student Information</h2>
+        <div class="student-details" id="studentDetails"></div>
+
+        <h2>Financial Summary</h2>
+
+        <div class="summary">
+            <div class="summary-card">
+                <h3>Total Fees</h3>
+                <p id="totalFees">UGX 0</p>
+            </div>
+
+            <div class="summary-card">
+                <h3>Total Paid</h3>
+                <p id="totalPaid">UGX 0</p>
+            </div>
+
+            <div class="summary-card">
+                <h3>Outstanding Balance</h3>
+                <p id="totalBalance">UGX 0</p>
+            </div>
+        </div>
+
+        <h2>Fee Accounts</h2>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Academic Year</th>
+                        <th>Term</th>
+                        <th>Total Fees</th>
+                        <th>Amount Paid</th>
+                        <th>Balance</th>
+                    </tr>
+                </thead>
+                <tbody id="feeTable"></tbody>
+            </table>
+        </div>
+
+        <h2>Payment History</h2>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Academic Year</th>
+                        <th>Term</th>
+                        <th>Amount</th>
+                        <th>Method</th>
+                        <th>Reference</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="paymentTable"></tbody>
+            </table>
+        </div>
+
+        <p style="text-align:center; margin-top:35px;">
+            Thank you for choosing Imran Junior School.
+        </p>
+
+    </div>
+
+    <a href="admin-dashboard.html" class="back no-print">
+        Back to Dashboard
+    </a>
+
+</div>
+
+<script>
+const SUPABASE_URL = "https://iahddvxkrhbordfvnskj.supabase.co";
+const SUPABASE_KEY = "sb_publishable_pUTpWcVstgQ38FJls_MLmA_bCbDD1fN";
+
+const db = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+const studentSelect = document.getElementById("studentSelect");
+const message = document.getElementById("message");
+const statement = document.getElementById("statement");
+
+function money(value) {
+    return "UGX " + Number(value || 0).toLocaleString("en-UG");
+}
+
+function showMessage(text, color = "red") {
+    message.style.color = color;
+    message.textContent = text;
+}
+
+async function checkAdmin() {
+    const { data: sessionData, error: sessionError } =
+        await db.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    if (!sessionData.session) {
+        window.location.replace("admin-login.html");
+        return false;
+    }
+
+    const { data: admin, error } = await db
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", sessionData.session.user.id)
+        .maybeSingle();
+
+    if (error) throw error;
+
+    if (!admin) {
+        await db.auth.signOut();
+        window.location.replace("admin-login.html");
+        return false;
+    }
+
+    return true;
+}
+
+async function loadStudents() {
+    const { data, error } = await db
+        .from("students")
+        .select("id, admission_number, full_name")
+        .order("full_name");
+
+    if (error) throw error;
+
+    studentSelect.innerHTML =
+        '<option value="">Select a student</option>';
+
+    data.forEach(student => {
+        const option = document.createElement("option");
+        option.value = student.id;
+        option.textContent =
+            student.full_name + " (" + student.admission_number + ")";
+        studentSelect.appendChild(option);
+    });
+}
+
+async function loadStatement() {
+    const studentId = studentSelect.value;
+
+    if (!studentId) {
+        showMessage("Please select a student.");
+        return;
+    }
+
+    showMessage("Loading student statement...", "#174d35");
+    statement.hidden = true;
+
+    try {
+        const { data: student, error: studentError } = await db
+            .from("students")
+            .select("*")
+            .eq("id", studentId)
+            .single();
+
+        if (studentError) throw studentError;
+
+        const { data: accounts, error: accountError } = await db
+            .from("student_fee_accounts")
+            .select("*")
+            .eq("student_id", studentId)
+            .order("academic_year")
+            .order("term");
+
+        if (accountError) throw accountError;
+
+        const { data: payments, error: paymentError } = await db
+            .from("payments")
+            .select("*")
+            .eq("student_id", studentId)
+            .order("payment_date", { ascending: false });
+
+        if (paymentError) throw paymentError;
+
+        const totalFees = accounts.reduce(
+            (sum, item) => sum + Number(item.total_fees || 0), 0
+        );
+
+        const totalPaid = accounts.reduce(
+            (sum, item) => sum + Number(item.amount_paid || 0), 0
+        );
+
+        const totalBalance = accounts.reduce(
+            (sum, item) => sum + Number(item.balance || 0), 0
+        );
+
+        document.getElementById("studentDetails").innerHTML = `
+            <strong>Name:</strong> ${escapeHTML(student.full_name)}<br>
+            <strong>Admission Number:</strong> ${escapeHTML(student.admission_number)}<br>
+            <strong>Class:</strong> ${escapeHTML(student.class)}<br>
+            <strong>Programme:</strong> ${escapeHTML(student.day_or_boarding || "")}
+        `;
+
+        document.getElementById("totalFees").textContent = money(totalFees);
+        document.getElementById("totalPaid").textContent = money(totalPaid);
+        document.getElementById("totalBalance").textContent = money(totalBalance);
+
+        const feeTable = document.getElementById("feeTable");
+        feeTable.innerHTML = "";
+
+        accounts.forEach(item => {
+            feeTable.innerHTML += `
+                <tr>
+                    <td>${item.academic_year}</td>
+                    <td>${item.term}</td>
+                    <td>${money(item.total_fees)}</td>
+                    <td>${money(item.amount_paid)}</td>
+                    <td>${money(item.balance)}</td>
+                </tr>
+            `;
+        });
+
+        if (!accounts.length) {
+            feeTable.innerHTML =
+                '<tr><td colspan="5">No fee accounts found.</td></tr>';
+        }
+
+        const paymentTable = document.getElementById("paymentTable");
+        paymentTable.innerHTML = "";
+
+        payments.forEach(item => {
+            paymentTable.innerHTML += `
+                <tr>
+                    <td>${escapeHTML(item.payment_date || "")}</td>
+                    <td>${escapeHTML(item.academic_year || "")}</td>
+                    <td>${escapeHTML(item.term || "")}</td>
+                    <td>${money(item.amount)}</td>
+                    <td>${escapeHTML(item.payment_method || "")}</td>
+                    <td>${escapeHTML(item.transaction_reference || "")}</td>
+                    <td>${escapeHTML(item.payment_status || "")}</td>
+                </tr>
+            `;
+        });
+
+        if (!payments.length) {
+            paymentTable.innerHTML =
+                '<tr><td colspan="7">No payments recorded.</td></tr>';
+        }
+
+        statement.hidden = false;
+        showMessage("Student fee statement loaded successfully.", "green");
+
+    } catch (error) {
+        console.error(error);
+        showMessage("Could not load statement: " + error.message);
+    }
+}
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
+}
+
+document.getElementById("loadButton").addEventListener(
+    "click", loadStatement
+);
+
+document.getElementById("printButton").addEventListener(
+    "click", function() {
+        if (statement.hidden) {
+            showMessage("Load a student statement before printing.");
+            return;
+        }
+        window.print();
+    }
+);
+
+async function startPage() {
+    try {
+        const isAdmin = await checkAdmin();
+        if (!isAdmin) return;
+
+        await loadStudents();
+        showMessage("Select a student to view their fee statement.", "#174d35");
+
+    } catch (error) {
+        console.error(error);
+        showMessage("Page could not load: " + error.message);
+    }
+}
+
+startPage();
+</script>
+
+</body>
+</html>
