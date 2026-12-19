@@ -15,28 +15,40 @@
         }
 
         body {
-            font-family: Arial, sans-serif;
-            background: #f4f6f9;
             margin: 0;
             padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #f3f5f7;
             color: #263238;
         }
 
         .container {
             max-width: 1100px;
             margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
         }
 
         header {
-            background: #123d2b;
+            background: #174b35;
             color: white;
-            padding: 22px;
+            padding: 20px;
+            text-align: center;
             border-radius: 8px;
-            margin-bottom: 20px;
         }
 
         header h1 {
-            margin-top: 0;
+            margin: 5px;
+        }
+
+        header p {
+            margin-bottom: 5px;
+        }
+
+        h2 {
+            color: #174b35;
+            text-align: center;
         }
 
         .panel {
@@ -46,7 +58,7 @@
             margin-bottom: 20px;
         }
 
-        select, button {
+        select {
             padding: 12px;
             margin: 8px 0;
             width: 100%;
@@ -56,14 +68,33 @@
         }
 
         button {
-            background: #176b45;
-            color: white;
+            padding: 11px 16px;
             border: none;
+            border-radius: 5px;
+            background: #174b35;
+            color: white;
             cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
         }
 
         button:hover {
-            background: #123d2b;
+            background: #246b4b;
+        }
+
+        .top-buttons {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            margin: 15px 0;
+            gap: 5px;
+        }
+
+        .action-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 10px;
         }
 
         .summary {
@@ -77,6 +108,7 @@
             background: white;
             padding: 20px;
             border-radius: 8px;
+            border: 1px solid #eee;
         }
 
         .summary-card h3 {
@@ -88,7 +120,8 @@
         .summary-card p {
             font-size: 22px;
             font-weight: bold;
-            color: #176b45;
+            color: #174b35;
+            overflow-wrap: anywhere;
         }
 
         .table-container {
@@ -102,20 +135,22 @@
             width: 100%;
             border-collapse: collapse;
             min-width: 850px;
+            margin-top: 20px;
         }
 
         th, td {
             padding: 12px;
-            border-bottom: 1px solid #eee;
+            border: 1px solid #ddd;
             text-align: left;
         }
 
         th {
-            background: #123d2b;
+            background: #174b35;
             color: white;
         }
 
         #message {
+            color: #174b35;
             font-weight: bold;
             margin: 15px 0;
         }
@@ -123,10 +158,47 @@
         @media print {
             body {
                 background: white;
+                padding: 0;
             }
 
             .no-print {
                 display: none !important;
+            }
+
+            .container {
+                max-width: 100%;
+                padding: 10px;
+            }
+        }
+
+        @media (max-width: 650px) {
+            body {
+                padding: 10px;
+            }
+
+            .container {
+                padding: 12px;
+            }
+
+            .top-buttons {
+                justify-content: center;
+            }
+
+            .action-buttons {
+                flex-direction: column;
+            }
+
+            .action-buttons button {
+                width: 100%;
+                margin: 3px 0;
+            }
+
+            table {
+                font-size: 12px;
+            }
+
+            th, td {
+                padding: 7px;
             }
         }
     </style>
@@ -137,9 +209,34 @@
 <div class="container">
 
     <header>
-        <h1>Student Payment History</h1>
-        <p>Imran Junior School & Quran Memorisation Centre</p>
+        <h1>IMRAN JUNIOR SCHOOL</h1>
+        <p>&amp; Quran Memorisation Centre</p>
+        <h2 style="color:white;">STUDENT PAYMENT HISTORY</h2>
     </header>
+
+    <div class="top-buttons no-print">
+
+        <button onclick="window.location.href='admin-dashboard.html'">
+            Back to Dashboard
+        </button>
+
+        <button onclick="window.location.href='admin-payments.html'">
+            Manage Payments
+        </button>
+
+        <button onclick="window.location.href='admin-receipts.html'">
+            Payment Receipts
+        </button>
+
+        <button onclick="window.location.href='admin-fees.html'">
+            Student Fee Balances
+        </button>
+
+        <button id="logoutButton">
+            Logout
+        </button>
+
+    </div>
 
     <div class="panel no-print">
 
@@ -149,19 +246,19 @@
             <option value="">Loading students...</option>
         </select>
 
-        <button onclick="loadPaymentHistory()">
-            View Payment History
-        </button>
+        <div class="action-buttons">
 
-        <button onclick="window.print()">
-            Print Payment History
-        </button>
+            <button onclick="loadPaymentHistory()">
+                View Payment History
+            </button>
 
-        <button onclick="window.location.href='admin-dashboard.html'">
-            Back to Dashboard
-        </button>
+            <button onclick="window.print()">
+                Print Payment History
+            </button>
 
-        <p id="message">Loading students...</p>
+        </div>
+
+        <p id="message">Checking administrator account...</p>
 
     </div>
 
@@ -204,7 +301,9 @@
 
             <tbody id="historyTable">
                 <tr>
-                    <td colspan="8">Select a student to view payment history.</td>
+                    <td colspan="8">
+                        Select a student to view payment history.
+                    </td>
                 </tr>
             </tbody>
         </table>
@@ -214,6 +313,7 @@
 </div>
 
 <script>
+
 const SUPABASE_URL =
     "https://iahddvxkrhbordfvnskj.supabase.co";
 
@@ -225,8 +325,12 @@ const db = window.supabase.createClient(
     SUPABASE_KEY
 );
 
+
 const formatMoney = amount =>
     "UGX " + Number(amount || 0).toLocaleString("en-UG");
+
+
+// CHECK ADMINISTRATOR
 
 async function checkAdmin() {
 
@@ -244,13 +348,25 @@ async function checkAdmin() {
         .eq("user_id", sessionData.session.user.id)
         .maybeSingle();
 
-    if (adminError || !admin) {
+    if (adminError) {
+        document.getElementById("message").textContent =
+            "Administrator verification failed: " +
+            adminError.message;
+
+        return false;
+    }
+
+    if (!admin) {
+        await db.auth.signOut();
         window.location.replace("admin-login.html");
         return false;
     }
 
     return true;
 }
+
+
+// LOAD STUDENTS
 
 async function loadStudents() {
 
@@ -289,12 +405,16 @@ async function loadStudents() {
 
 }
 
+
+// LOAD PAYMENT HISTORY
+
 async function loadPaymentHistory() {
 
     const studentId =
         document.getElementById("studentSelect").value;
 
     const message = document.getElementById("message");
+
     const table = document.getElementById("historyTable");
 
     if (!studentId) {
@@ -303,6 +423,7 @@ async function loadPaymentHistory() {
     }
 
     message.textContent = "Loading payment history...";
+
     table.innerHTML = "";
 
     const selectedStudent =
@@ -356,7 +477,9 @@ async function loadPaymentHistory() {
         values.forEach(value => {
 
             const cell = document.createElement("td");
+
             cell.textContent = value;
+
             row.appendChild(cell);
 
         });
@@ -366,8 +489,10 @@ async function loadPaymentHistory() {
     });
 
     if (payments.length === 0) {
+
         table.innerHTML =
             '<tr><td colspan="8">No payment records found for this student.</td></tr>';
+
     }
 
     document.getElementById("studentName").textContent =
@@ -384,6 +509,26 @@ async function loadPaymentHistory() {
 
 }
 
+
+// LOGOUT
+
+document.getElementById("logoutButton")
+    .addEventListener("click", async () => {
+
+        const { error } = await db.auth.signOut();
+
+        if (error) {
+            alert("Unable to log out. Please try again.");
+            return;
+        }
+
+        window.location.replace("admin-login.html");
+
+    });
+
+
+// START PAGE
+
 async function startPage() {
 
     try {
@@ -396,6 +541,8 @@ async function startPage() {
 
     } catch (error) {
 
+        console.error(error);
+
         document.getElementById("message").textContent =
             "Page error: " + error.message;
 
@@ -404,6 +551,7 @@ async function startPage() {
 }
 
 startPage();
+
 </script>
 
 </body>
