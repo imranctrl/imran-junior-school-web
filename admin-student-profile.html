@@ -1,0 +1,617 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Student Profiles | Imran Junior School</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #f3f5f7;
+            color: #263238;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+        }
+
+        header {
+            background: #174b35;
+            color: white;
+            padding: 20px;
+            text-align: center;
+            border-radius: 8px;
+        }
+
+        header h1 {
+            margin: 5px;
+        }
+
+        h2 {
+            color: #174b35;
+        }
+
+        .panel, .profile-card, .fees-section {
+            background: white;
+            padding: 20px;
+            margin-top: 20px;
+            border: 1px solid #eee;
+            border-radius: 8px;
+        }
+
+        .top-buttons {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            margin: 15px 0;
+        }
+
+        button {
+            padding: 11px 16px;
+            border: none;
+            border-radius: 5px;
+            background: #174b35;
+            color: white;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+
+        button:hover {
+            background: #246b4b;
+        }
+
+        input {
+            width: 100%;
+            padding: 13px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 15px;
+            margin: 10px 0;
+        }
+
+        .search-buttons {
+            display: flex;
+            flex-wrap: wrap;
+        }
+
+        .profile-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+        }
+
+        .detail {
+            background: #f7f9f8;
+            padding: 15px;
+            border-radius: 6px;
+        }
+
+        .detail strong {
+            display: block;
+            color: #555;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .detail span {
+            font-weight: bold;
+            color: #174b35;
+            overflow-wrap: anywhere;
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 650px;
+            margin-top: 15px;
+        }
+
+        th, td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: left;
+        }
+
+        th {
+            background: #174b35;
+            color: white;
+        }
+
+        #message {
+            color: #174b35;
+            font-weight: bold;
+            margin: 15px 0;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .container {
+                max-width: 100%;
+                border: none;
+            }
+        }
+
+        @media (max-width: 650px) {
+            body {
+                padding: 10px;
+            }
+
+            .container {
+                padding: 12px;
+            }
+
+            .top-buttons {
+                justify-content: center;
+            }
+
+            .search-buttons {
+                flex-direction: column;
+            }
+
+            .search-buttons button {
+                width: 100%;
+                margin: 4px 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <header>
+        <h1>IMRAN JUNIOR SCHOOL</h1>
+        <p>&amp; Quran Memorisation Centre</p>
+        <h2 style="color:white;">STUDENT PROFILE MANAGEMENT</h2>
+    </header>
+
+    <div class="top-buttons no-print">
+
+        <button onclick="window.location.href='admin-dashboard.html'">
+            Back to Dashboard
+        </button>
+
+        <button onclick="window.location.href='admin-students.html'">
+            Register Student
+        </button>
+
+        <button onclick="window.location.href='admin-fees.html'">
+            Student Fee Balances
+        </button>
+
+        <button id="logoutButton">
+            Logout
+        </button>
+
+    </div>
+
+    <div class="panel no-print">
+
+        <h2>Search for a Student</h2>
+
+        <input
+            type="text"
+            id="searchInput"
+            placeholder="Enter student name or admission number"
+        >
+
+        <div class="search-buttons">
+
+            <button onclick="searchStudent()">
+                Search Student
+            </button>
+
+            <button onclick="clearSearch()">
+                Clear Search
+            </button>
+
+        </div>
+
+        <p id="message">Checking administrator account...</p>
+
+    </div>
+
+    <div id="profileSection" class="hidden">
+
+        <div class="profile-card">
+
+            <h2>Student Information</h2>
+
+            <div class="profile-grid">
+
+                <div class="detail">
+                    <strong>Full Name</strong>
+                    <span id="fullName">-</span>
+                </div>
+
+                <div class="detail">
+                    <strong>Admission Number</strong>
+                    <span id="admissionNumber">-</span>
+                </div>
+
+                <div class="detail">
+                    <strong>Date of Birth</strong>
+                    <span id="dateOfBirth">-</span>
+                </div>
+
+                <div class="detail">
+                    <strong>Gender</strong>
+                    <span id="gender">-</span>
+                </div>
+
+                <div class="detail">
+                    <strong>Class</strong>
+                    <span id="studentClass">-</span>
+                </div>
+
+                <div class="detail">
+                    <strong>Day or Boarding</strong>
+                    <span id="studentType">-</span>
+                </div>
+
+                <div class="detail">
+                    <strong>Registration Date</strong>
+                    <span id="registrationDate">-</span>
+                </div>
+
+            </div>
+
+            <div class="no-print">
+                <button onclick="window.print()">
+                    Print Student Profile
+                </button>
+            </div>
+
+        </div>
+
+        <div class="fees-section">
+
+            <h2>Student Fee Accounts</h2>
+
+            <div class="table-container">
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Academic Year</th>
+                            <th>Term</th>
+                            <th>Total Fees</th>
+                            <th>Amount Paid</th>
+                            <th>Balance</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="feesTable">
+                        <tr>
+                            <td colspan="5">
+                                No fee accounts loaded.
+                            </td>
+                        </tr>
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+const SUPABASE_URL =
+    "https://iahddvxkrhbordfvnskj.supabase.co";
+
+const SUPABASE_KEY =
+    "sb_publishable_pUTpWcVstgQ38FJls_MLmA_bCbDD1fN";
+
+const db = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+const formatMoney = amount =>
+    "UGX " + Number(amount || 0).toLocaleString("en-UG");
+
+
+// CHECK ADMINISTRATOR
+
+async function checkAdmin() {
+
+    const { data: sessionData, error: sessionError } =
+        await db.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
+        window.location.replace("admin-login.html");
+        return false;
+    }
+
+    const { data: admin, error: adminError } = await db
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", sessionData.session.user.id)
+        .maybeSingle();
+
+    if (adminError) {
+        document.getElementById("message").textContent =
+            "Administrator verification failed: " +
+            adminError.message;
+
+        return false;
+    }
+
+    if (!admin) {
+        await db.auth.signOut();
+        window.location.replace("admin-login.html");
+        return false;
+    }
+
+    return true;
+}
+
+
+// SEARCH STUDENT
+
+async function searchStudent() {
+
+    const searchValue =
+        document.getElementById("searchInput")
+        .value.trim();
+
+    const message = document.getElementById("message");
+
+    if (!searchValue) {
+        message.textContent =
+            "Please enter a student name or admission number.";
+        return;
+    }
+
+    message.textContent = "Searching for student...";
+
+    document.getElementById("profileSection")
+        .classList.add("hidden");
+
+    const { data, error } = await db
+        .from("students")
+        .select(`
+            id,
+            admission_number,
+            full_name,
+            class,
+            registration_date,
+            date_of_birth,
+            day_or_boarding,
+            gender
+        `)
+        .or(
+            `full_name.ilike.%${searchValue}%,admission_number.ilike.%${searchValue}%`
+        )
+        .limit(10);
+
+    if (error) {
+        message.textContent =
+            "Student search failed: " + error.message;
+        return;
+    }
+
+    if (!data || data.length === 0) {
+        message.textContent = "No matching student was found.";
+        return;
+    }
+
+    if (data.length > 1) {
+        message.textContent =
+            "More than one student matched. Please enter a more specific name or admission number.";
+        return;
+    }
+
+    await displayStudent(data[0]);
+
+}
+
+
+// DISPLAY STUDENT
+
+async function displayStudent(student) {
+
+    document.getElementById("fullName").textContent =
+        student.full_name || "-";
+
+    document.getElementById("admissionNumber").textContent =
+        student.admission_number || "-";
+
+    document.getElementById("dateOfBirth").textContent =
+        student.date_of_birth || "-";
+
+    document.getElementById("gender").textContent =
+        student.gender || "-";
+
+    document.getElementById("studentClass").textContent =
+        student.class || "-";
+
+    document.getElementById("studentType").textContent =
+        student.day_or_boarding || "-";
+
+    document.getElementById("registrationDate").textContent =
+        student.registration_date || "-";
+
+    document.getElementById("profileSection")
+        .classList.remove("hidden");
+
+    await loadStudentFees(student.id);
+
+}
+
+
+// LOAD STUDENT FEES
+
+async function loadStudentFees(studentId) {
+
+    const table = document.getElementById("feesTable");
+
+    table.innerHTML = "";
+
+    const { data, error } = await db
+        .from("student_fee_accounts")
+        .select(`
+            academic_year,
+            term,
+            total_fees,
+            amount_paid,
+            balance
+        `)
+        .eq("student_id", studentId)
+        .order("academic_year", { ascending: false })
+        .order("term", { ascending: true });
+
+    if (error) {
+        table.innerHTML =
+            '<tr><td colspan="5">Could not load fee accounts.</td></tr>';
+
+        document.getElementById("message").textContent =
+            "Student found, but fee accounts could not be loaded: " +
+            error.message;
+
+        return;
+    }
+
+    if (!data || data.length === 0) {
+
+        table.innerHTML =
+            '<tr><td colspan="5">No fee accounts have been created for this student.</td></tr>';
+
+        document.getElementById("message").textContent =
+            "Student profile loaded successfully.";
+
+        return;
+    }
+
+    data.forEach(account => {
+
+        const row = document.createElement("tr");
+
+        const values = [
+            account.academic_year,
+            "Term " + account.term,
+            formatMoney(account.total_fees),
+            formatMoney(account.amount_paid),
+            formatMoney(account.balance)
+        ];
+
+        values.forEach(value => {
+
+            const cell = document.createElement("td");
+
+            cell.textContent = value;
+
+            row.appendChild(cell);
+
+        });
+
+        table.appendChild(row);
+
+    });
+
+    document.getElementById("message").textContent =
+        "Student profile and fee accounts loaded successfully.";
+
+}
+
+
+// CLEAR SEARCH
+
+function clearSearch() {
+
+    document.getElementById("searchInput").value = "";
+
+    document.getElementById("profileSection")
+        .classList.add("hidden");
+
+    document.getElementById("message").textContent =
+        "Enter a student name or admission number to search.";
+
+}
+
+
+// LOGOUT
+
+document.getElementById("logoutButton")
+    .addEventListener("click", async () => {
+
+        const { error } = await db.auth.signOut();
+
+        if (error) {
+            alert("Unable to log out. Please try again.");
+            return;
+        }
+
+        window.location.replace("admin-login.html");
+
+    });
+
+
+// START PAGE
+
+async function startPage() {
+
+    try {
+
+        const allowed = await checkAdmin();
+
+        if (!allowed) return;
+
+        document.getElementById("message").textContent =
+            "Administrator verified. Search for a student.";
+
+    } catch (error) {
+
+        console.error(error);
+
+        document.getElementById("message").textContent =
+            "Page error: " + error.message;
+
+    }
+
+}
+
+startPage();
+
+</script>
+
+</body>
+</html>
