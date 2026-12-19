@@ -9,6 +9,10 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
             font-family: Arial, sans-serif;
             background: #f4f6f9;
@@ -79,6 +83,25 @@
             margin: 12px 0;
         }
 
+        .receipt h1 {
+            margin-bottom: 5px;
+        }
+
+        .receipt h2 {
+            margin-top: 5px;
+        }
+
+        .balance-section {
+            background: #f4f6f9;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 5px;
+        }
+
+        .balance-section p {
+            font-weight: bold;
+        }
+
         @media print {
             body * {
                 visibility: hidden;
@@ -89,11 +112,12 @@
             }
 
             #receipt {
-                display: block;
+                display: block !important;
                 position: absolute;
                 left: 0;
                 top: 0;
-                width: 90%;
+                width: 100%;
+                border: 1px solid black;
             }
 
             .no-print {
@@ -123,6 +147,10 @@
             Student Fee Balances
         </button>
 
+        <button onclick="window.location.href='admin-payment-history.html'">
+            Student Payment History
+        </button>
+
         <button onclick="logout()">
             Logout
         </button>
@@ -139,25 +167,78 @@
                     <th>Action</th>
                 </tr>
             </thead>
+
             <tbody id="paymentsTable"></tbody>
         </table>
     </div>
 
     <div id="receipt" class="receipt">
+
         <h1>IMRAN JUNIOR SCHOOL</h1>
         <h2>& Quran Memorisation Centre</h2>
         <h2>OFFICIAL PAYMENT RECEIPT</h2>
 
-        <p><strong>Receipt Number:</strong> <span id="receiptNumber"></span></p>
-        <p><strong>Student Name:</strong> <span id="studentName"></span></p>
-        <p><strong>Admission Number:</strong> <span id="admissionNumber"></span></p>
-        <p><strong>Academic Year:</strong> <span id="academicYear"></span></p>
-        <p><strong>Term:</strong> <span id="term"></span></p>
-        <p><strong>Amount Paid:</strong> UGX <span id="amount"></span></p>
-        <p><strong>Payment Method:</strong> <span id="method"></span></p>
-        <p><strong>Transaction Reference:</strong> <span id="reference"></span></p>
-        <p><strong>Payment Date:</strong> <span id="date"></span></p>
-        <p><strong>Payment Status:</strong> <span id="status"></span></p>
+        <hr>
+
+        <p><strong>Receipt Number:</strong>
+            <span id="receiptNumber"></span>
+        </p>
+
+        <p><strong>Student Name:</strong>
+            <span id="studentName"></span>
+        </p>
+
+        <p><strong>Admission Number:</strong>
+            <span id="admissionNumber"></span>
+        </p>
+
+        <p><strong>Academic Year:</strong>
+            <span id="academicYear"></span>
+        </p>
+
+        <p><strong>Term:</strong>
+            <span id="term"></span>
+        </p>
+
+        <p><strong>Amount Paid:</strong>
+            UGX <span id="amount"></span>
+        </p>
+
+        <p><strong>Payment Method:</strong>
+            <span id="method"></span>
+        </p>
+
+        <p><strong>Transaction Reference:</strong>
+            <span id="reference"></span>
+        </p>
+
+        <p><strong>Payment Date:</strong>
+            <span id="date"></span>
+        </p>
+
+        <p><strong>Payment Status:</strong>
+            <span id="status"></span>
+        </p>
+
+        <hr>
+
+        <div class="balance-section">
+
+            <h3>FEE ACCOUNT SUMMARY</h3>
+
+            <p>Total Fees:
+                UGX <span id="totalFees">Loading...</span>
+            </p>
+
+            <p>Total Paid to Date:
+                UGX <span id="totalPaid">Loading...</span>
+            </p>
+
+            <p>Current Term Balance:
+                UGX <span id="balance">Loading...</span>
+            </p>
+
+        </div>
 
         <hr>
 
@@ -165,9 +246,14 @@
             Thank you for paying school fees!
         </p>
 
+        <p style="text-align:center;">
+            Imran Junior School & Quran Memorisation Centre
+        </p>
+
         <div class="no-print">
             <button onclick="window.print()">Print Receipt</button>
         </div>
+
     </div>
 
 </div>
@@ -184,12 +270,17 @@ const db = window.supabase.createClient(
     SUPABASE_KEY
 );
 
+function formatMoney(value) {
+    return Number(value || 0).toLocaleString("en-UG");
+}
+
 async function checkAdmin() {
+
     const { data: sessionData, error: sessionError } =
         await db.auth.getSession();
 
     if (sessionError || !sessionData.session) {
-        window.location.href = "admin-login.html";
+        window.location.replace("admin-login.html");
         return false;
     }
 
@@ -203,6 +294,7 @@ async function checkAdmin() {
         document.getElementById("message").textContent =
             "Administrator verification failed: " +
             (error?.message || "Administrator account not found.");
+
         return false;
     }
 
@@ -210,10 +302,12 @@ async function checkAdmin() {
 }
 
 async function loadPayments() {
+
     const { data, error } = await db
         .from("payments")
         .select(`
             id,
+            student_id,
             amount,
             payment_method,
             transaction_reference,
@@ -235,6 +329,7 @@ async function loadPayments() {
     }
 
     const table = document.getElementById("paymentsTable");
+
     table.innerHTML = "";
 
     if (!data || data.length === 0) {
@@ -247,35 +342,45 @@ async function loadPayments() {
         "Payments loaded successfully.";
 
     data.forEach(payment => {
+
         const student = payment.students;
         const row = document.createElement("tr");
 
         const values = [
             student?.full_name || "Unknown",
             student?.admission_number || "Unknown",
-            "UGX " + Number(payment.amount).toLocaleString(),
+            "UGX " + formatMoney(payment.amount),
             payment.payment_date || ""
         ];
 
         values.forEach(value => {
+
             const cell = document.createElement("td");
+
             cell.textContent = value;
+
             row.appendChild(cell);
         });
 
         const actionCell = document.createElement("td");
+
         const button = document.createElement("button");
 
         button.textContent = "View Receipt";
+
         button.onclick = () => showReceipt(payment);
 
         actionCell.appendChild(button);
+
         row.appendChild(actionCell);
+
         table.appendChild(row);
+
     });
 }
 
-function showReceipt(payment) {
+async function showReceipt(payment) {
+
     const student = payment.students;
 
     if (!student) {
@@ -299,7 +404,7 @@ function showReceipt(payment) {
         payment.term || "Not specified";
 
     document.getElementById("amount").textContent =
-        Number(payment.amount).toLocaleString();
+        formatMoney(payment.amount);
 
     document.getElementById("method").textContent =
         payment.payment_method || "Not specified";
@@ -313,32 +418,99 @@ function showReceipt(payment) {
     document.getElementById("status").textContent =
         payment.payment_status || "Not specified";
 
+    document.getElementById("totalFees").textContent = "Loading...";
+    document.getElementById("totalPaid").textContent = "Loading...";
+    document.getElementById("balance").textContent = "Loading...";
+
     document.getElementById("receipt").style.display = "block";
 
     document.getElementById("receipt").scrollIntoView({
         behavior: "smooth"
     });
+
+    if (!payment.academic_year || !payment.term) {
+
+        showMissingFeeAccount("This payment has no academic year or term.");
+
+        return;
+    }
+
+    const { data: account, error } = await db
+        .from("student_fee_accounts")
+        .select("total_fees, amount_paid, balance")
+        .eq("student_id", payment.student_id)
+        .eq("academic_year", payment.academic_year)
+        .eq("term", payment.term)
+        .maybeSingle();
+
+    if (error) {
+
+        showMissingFeeAccount(
+            "Could not load fee account: " + error.message
+        );
+
+        return;
+    }
+
+    if (!account) {
+
+        showMissingFeeAccount(
+            "No fee account has been generated for this student and term."
+        );
+
+        return;
+    }
+
+    document.getElementById("totalFees").textContent =
+        formatMoney(account.total_fees);
+
+    document.getElementById("totalPaid").textContent =
+        formatMoney(account.amount_paid);
+
+    document.getElementById("balance").textContent =
+        formatMoney(account.balance);
+
+}
+
+function showMissingFeeAccount(message) {
+
+    document.getElementById("totalFees").textContent = message;
+
+    document.getElementById("totalPaid").textContent = "Not available";
+
+    document.getElementById("balance").textContent = "Not available";
+
 }
 
 async function logout() {
+
     await db.auth.signOut();
+
     window.location.href = "admin-login.html";
+
 }
 
 async function startPage() {
+
     try {
+
         const allowed = await checkAdmin();
 
         if (allowed) {
             await loadPayments();
         }
+
     } catch (error) {
+
         document.getElementById("message").textContent =
             "Page error: " + error.message;
+
     }
+
 }
 
 startPage();
+
 </script>
 
 </body>
