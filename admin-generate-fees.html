@@ -1,0 +1,564 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Generate Student Fees | Imran Junior School</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #f3f5f7;
+            color: #333;
+        }
+
+        header {
+            background: #174b35;
+            color: white;
+            text-align: center;
+            padding: 22px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+        }
+
+        header h1 {
+            margin: 0 0 8px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            padding: 22px;
+            border-radius: 10px;
+            margin-bottom: 22px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        h2 {
+            color: #174b35;
+            margin-top: 0;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            margin-top: 15px;
+        }
+
+        select, input {
+            width: 100%;
+            padding: 13px;
+            margin-top: 7px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 15px;
+            background: white;
+        }
+
+        button {
+            background: #174b35;
+            color: white;
+            border: none;
+            padding: 13px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 8px 5px 0 0;
+            font-size: 14px;
+        }
+
+        button:hover {
+            background: #246b4b;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .secondary {
+            background: #555;
+        }
+
+        .message {
+            margin-top: 15px;
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 450px;
+        }
+
+        th {
+            background: #174b35;
+            color: white;
+            padding: 12px;
+            text-align: left;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        tbody tr:nth-child(even) {
+            background: #f5f8f6;
+        }
+
+        .total-box {
+            background: #eaf3ed;
+            padding: 18px;
+            border-radius: 8px;
+            margin-top: 18px;
+            color: #174b35;
+        }
+
+        .total-box h2 {
+            margin: 0;
+        }
+
+        .navigation {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        @media(max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+
+            .card {
+                padding: 15px;
+            }
+
+            header h1 {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>IMRAN JUNIOR SCHOOL</h1>
+    <p>Student Fee Account Generation</p>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h2>Generate Student Fee Account</h2>
+
+        <label for="studentSelect">Select Student</label>
+        <select id="studentSelect">
+            <option value="">Loading students...</option>
+        </select>
+
+        <label for="academicYear">Academic Year</label>
+        <input type="number" id="academicYear" value="2027" min="2027">
+
+        <label for="term">Select Term</label>
+        <select id="term">
+            <option value="1">Term 1</option>
+            <option value="2">Term 2</option>
+            <option value="3">Term 3</option>
+        </select>
+
+        <button id="generateButton" onclick="generateFees()">
+            Generate Fee Account
+        </button>
+
+        <p id="message" class="message"></p>
+    </div>
+
+    <div class="card" id="previewCard" style="display:none;">
+
+        <h2>Fee Breakdown</h2>
+
+        <p id="studentDetails"></p>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Fee Description</th>
+                        <th>Amount (UGX)</th>
+                    </tr>
+                </thead>
+
+                <tbody id="feeBreakdown"></tbody>
+            </table>
+        </div>
+
+        <div class="total-box">
+            <p>Total Fees</p>
+            <h2 id="totalAmount">UGX 0</h2>
+        </div>
+
+    </div>
+
+    <div class="navigation">
+        <button onclick="window.location.href='admin-dashboard.html'">
+            Back to Dashboard
+        </button>
+
+        <button class="secondary"
+            onclick="window.location.href='admin-fees.html'">
+            View Fee Balances
+        </button>
+
+        <button class="secondary"
+            onclick="window.location.href='admin-student-profile.html'">
+            Student Profiles
+        </button>
+
+        <button onclick="logout()">Logout</button>
+    </div>
+
+</div>
+
+<script>
+    const SUPABASE_URL =
+        "https://iahddvxkrhbordfvnskj.supabase.co";
+
+    const SUPABASE_KEY =
+        "sb_publishable_pUTpWcVstgQ38FJls_MLmA_bCbDD1fN";
+
+    const db = window.supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_KEY
+    );
+
+    let students = [];
+    let feeStructure = [];
+
+    function formatMoney(amount) {
+        return "UGX " + Number(amount || 0).toLocaleString("en-UG", {
+            maximumFractionDigits: 2
+        });
+    }
+
+    async function verifyAdmin() {
+        const { data: sessionData, error: sessionError } =
+            await db.auth.getSession();
+
+        if (sessionError || !sessionData.session) {
+            window.location.replace("admin-login.html");
+            return false;
+        }
+
+        const user = sessionData.session.user;
+
+        const { data: admin, error: adminError } = await db
+            .from("admin_users")
+            .select("user_id")
+            .eq("user_id", user.id)
+            .maybeSingle();
+
+        if (adminError || !admin) {
+            await db.auth.signOut();
+            window.location.replace("admin-login.html");
+            return false;
+        }
+
+        return true;
+    }
+
+    async function loadStudents() {
+        const select = document.getElementById("studentSelect");
+
+        const { data, error } = await db
+            .from("students")
+            .select("id, admission_number, full_name, class, gender, day_or_boarding")
+            .order("full_name");
+
+        if (error) {
+            select.innerHTML =
+                '<option value="">Could not load students</option>';
+
+            document.getElementById("message").textContent =
+                "Student loading failed: " + error.message;
+            return;
+        }
+
+        students = data || [];
+
+        select.innerHTML =
+            '<option value="">Choose a student</option>';
+
+        students.forEach(student => {
+            const option = document.createElement("option");
+
+            option.value = student.id;
+
+            option.textContent =
+                student.full_name + " - " +
+                student.admission_number;
+
+            select.appendChild(option);
+        });
+    }
+
+    async function loadFeeStructure() {
+        const { data, error } = await db
+            .from("fee_structure")
+            .select("student_type, fee_name, amount, billing_period");
+
+        if (error) {
+            document.getElementById("message").textContent =
+                "Fee structure loading failed: " + error.message;
+            return false;
+        }
+
+        feeStructure = data || [];
+
+        if (feeStructure.length === 0) {
+            document.getElementById("message").textContent =
+                "No fee structure records were found.";
+            return false;
+        }
+
+        return true;
+    }
+
+    function calculateFees(student, year, term) {
+        const studentType = student.day_or_boarding;
+        const gender = (student.gender || "").toLowerCase();
+
+        if (!studentType || !gender) {
+            throw new Error(
+                "This student is missing their Day/Boarding status or gender. Update the student record first."
+            );
+        }
+
+        const uniformName = gender === "male"
+            ? "Uniform Boys"
+            : gender === "female"
+                ? "Uniform Girls"
+                : null;
+
+        if (!uniformName) {
+            throw new Error(
+                "The student's gender must be Male or Female to calculate the correct uniform fee."
+            );
+        }
+
+        const applicableFees = feeStructure.filter(fee => {
+            if (fee.student_type !== studentType) {
+                return false;
+            }
+
+            const period = (fee.billing_period || "").toLowerCase();
+
+            if (period === "termly") {
+                return true;
+            }
+
+            if (term === 1 &&
+                (period === "once" || period === "yearly")) {
+                return true;
+            }
+
+            return false;
+        }).filter(fee => {
+            if (
+                fee.fee_name === "Uniform Boys" ||
+                fee.fee_name === "Uniform Girls"
+            ) {
+                return fee.fee_name === uniformName;
+            }
+
+            return true;
+        });
+
+        if (applicableFees.length === 0) {
+            throw new Error(
+                "No matching fees were found for this student's category."
+            );
+        }
+
+        const total = applicableFees.reduce(
+            (sum, fee) => sum + Number(fee.amount || 0),
+            0
+        );
+
+        return {
+            fees: applicableFees,
+            total: total
+        };
+    }
+
+    function showPreview(student, year, term, result) {
+        const tbody = document.getElementById("feeBreakdown");
+
+        tbody.innerHTML = "";
+
+        result.fees.forEach(fee => {
+            const row = document.createElement("tr");
+
+            const nameCell = document.createElement("td");
+            nameCell.textContent = fee.fee_name;
+
+            const amountCell = document.createElement("td");
+            amountCell.textContent = formatMoney(fee.amount);
+
+            row.appendChild(nameCell);
+            row.appendChild(amountCell);
+
+            tbody.appendChild(row);
+        });
+
+        document.getElementById("studentDetails").textContent =
+            student.full_name + " | " +
+            student.admission_number + " | " +
+            "Academic Year " + year + " | Term " + term;
+
+        document.getElementById("totalAmount").textContent =
+            formatMoney(result.total);
+
+        document.getElementById("previewCard").style.display = "block";
+    }
+
+    async function generateFees() {
+        const button = document.getElementById("generateButton");
+        const message = document.getElementById("message");
+
+        const studentId =
+            document.getElementById("studentSelect").value;
+
+        const year = Number(
+            document.getElementById("academicYear").value
+        );
+
+        const term = Number(
+            document.getElementById("term").value
+        );
+
+        if (!studentId) {
+            message.textContent = "Please select a student.";
+            return;
+        }
+
+        if (!Number.isInteger(year) || year < 2027) {
+            message.textContent =
+                "Please enter a valid academic year starting from 2027.";
+            return;
+        }
+
+        const student = students.find(
+            item => String(item.id) === String(studentId)
+        );
+
+        if (!student) {
+            message.textContent = "Student not found.";
+            return;
+        }
+
+        button.disabled = true;
+        message.textContent = "Calculating student fees...";
+
+        try {
+            if (feeStructure.length === 0) {
+                const loaded = await loadFeeStructure();
+
+                if (!loaded) {
+                    return;
+                }
+            }
+
+            const result = calculateFees(student, year, term);
+
+            showPreview(student, year, term, result);
+
+            const { data: existing, error: checkError } = await db
+                .from("student_fee_accounts")
+                .select("id")
+                .eq("student_id", student.id)
+                .eq("academic_year", year)
+                .eq("term", term)
+                .maybeSingle();
+
+            if (checkError) {
+                throw new Error(
+                    "Could not check existing fee account: " +
+                    checkError.message
+                );
+            }
+
+            if (existing) {
+                message.textContent =
+                    "A fee account already exists for this student, academic year and term. It has not been changed.";
+                return;
+            }
+
+            const { error: insertError } = await db
+                .from("student_fee_accounts")
+                .insert({
+                    student_id: student.id,
+                    academic_year: year,
+                    term: term,
+                    total_fees: result.total,
+                    amount_paid: 0
+                });
+
+            if (insertError) {
+                throw new Error(
+                    "Fee account could not be saved: " +
+                    insertError.message
+                );
+            }
+
+            message.textContent =
+                "Success! The student fee account has been generated and saved.";
+
+        } catch (error) {
+            message.textContent = error.message;
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function logout() {
+        await db.auth.signOut();
+        window.location.replace("admin-login.html");
+    }
+
+    async function startPage() {
+        const isAdmin = await verifyAdmin();
+
+        if (!isAdmin) return;
+
+        await loadStudents();
+
+        if (students.length > 0) {
+            await loadFeeStructure();
+        }
+    }
+
+    startPage();
+</script>
+
+</body>
+</html>
